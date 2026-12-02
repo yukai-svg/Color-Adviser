@@ -52,9 +52,13 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
 // 表示エリアの切り替えヘルパー
 function showOnlySection(targetSection) {
     // 親の .upload-box が画像選択時に非表示になっている場合は再表示する
-    if (uploadBoxEl && targetSection !== uploadContentEl) {
-        uploadBoxEl.style.display = "block";
-    }
+if (
+    uploadBoxEl &&
+    targetSection !== uploadContentEl &&
+    targetSection !== coloredResultContentEl
+) {
+    uploadBoxEl.style.display = "block";
+}
     [uploadContentEl, loadingContentEl, paletteContentEl, coloringContentEl, coloredResultContentEl].forEach((el) => {
         if (el) el.style.display = "none";
     });
@@ -103,6 +107,10 @@ if (clearColorBtnEl && mainColorInputEl && colorCodeEl && colorPreviewEl) {
     });
 
 }
+const restartBtnEl =
+    document.getElementById(
+        "restartBtn"
+    );
 
 // --------------------------------------------------
 // 2. 画像アップロード（クリック＆ドラッグ＆ドロップ）
@@ -397,18 +405,47 @@ if (generateBtnEl) {
                 throw new Error(errData.detail || "彩色処理に失敗しました");
             }
 
-            const data = await response.json();
+      const data = await response.json();
 
-            const beforeBox = coloredResultContentEl.querySelector(".before-image .image-box");
-            const afterBox = coloredResultContentEl.querySelector(".after-image .image-box");
+const beforeBox =
+    coloredResultContentEl.querySelector(
+        ".before-image .image-box"
+    );
 
-            if (beforeBox) {
-                beforeBox.innerHTML = `<img src="${beforeImageDataUrl}" alt="着色前" style="max-width: 100%; max-height: 100%; object-fit: contain;">`;
-            }
-            if (afterBox) {
-                afterBox.innerHTML = `<img src="${data.colored_image}" alt="着色後" style="max-width: 100%; max-height: 100%; object-fit: contain;">`;
-            }
+const afterBox =
+    coloredResultContentEl.querySelector(
+        ".after-image .image-box"
+    );
 
+if (beforeBox) {
+
+    beforeBox.innerHTML = `
+<img
+    src="${beforeImageDataUrl}"
+    alt="着色前"
+    style="
+        width:100%;
+        height:100%;
+        object-fit:contain;
+    ">
+`;
+
+}
+
+if (afterBox) {
+
+    afterBox.innerHTML = `
+<img
+    src="${data.colored_image}"
+    alt="着色後"
+    style="
+        width:100%;
+        height:100%;
+        object-fit:contain;
+    ">
+`;
+
+}
             // 使用パレットの表示（1色のみの場合は1枠だけ色を表示し、残りは隠す）
             const usedBoxes = coloredResultContentEl.querySelectorAll(".selected-palette .color-box");
             usedBoxes.forEach((box, idx) => {
@@ -420,15 +457,19 @@ if (generateBtnEl) {
                     box.style.display = "none";
                 }
             });
+const explanationEl = document.getElementById("aiExplanation");
 
-            const explanationEl = document.getElementById("aiExplanation");
-            if (explanationEl) {
-                explanationEl.textContent = data.explanation;
-            }
+if (explanationEl) {
+    explanationEl.textContent = data.explanation;
+}
+
+/* ローディング用灰色ボックスを消す */
+            uploadBoxEl.style.display = "none";
 
             // 結果表示とともに、下の入力コントロール（前回値が残った状態）も再表示する
             showOnlySection(coloredResultContentEl);
             setInputControlsVisible(true);
+          
         } catch (err) {
             if (err.name === "AbortError") {
                 // ユーザーによるキャンセル時はエラーアラートを出さずに元の画面へ戻す
@@ -539,3 +580,15 @@ window.addEventListener(
 
     }
 );
+if (restartBtnEl) {
+
+    restartBtnEl.addEventListener(
+        "click",
+        () => {
+
+            location.reload();
+
+        }
+    );
+
+}

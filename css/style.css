@@ -758,8 +758,6 @@ background: #cecece;
 
 }
 
-/* ===== Recolor Button & Result Layout ===== */
-
 .recolor-wrap {
     margin-top: 20px;
     display: flex;
@@ -856,3 +854,70 @@ background: #cecece;
     background: #555;
     color: white;
 }
+
+.result-images {
+
+    display: flex !important;
+
+    flex-direction: row !important;
+
+    justify-content: center;
+
+    align-items: flex-start;
+
+    gap: 60px;
+
+    flex-wrap: nowrap;
+
+}
+
+.before-image .image-box,
+.after-image .image-box {
+
+    width: 420px !important;
+
+    height: 550px !important;
+
+}
+.before-image p,
+.after-image p {
+
+    text-align: center;
+
+    font-size: 1.2rem;
+
+    font-weight: bold;
+
+    margin-bottom: 12px;
+
+}
+.restart-wrap {
+
+    text-align: center;
+
+    margin-top: 30px;
+
+}
+#restartBtn {
+
+    padding: 14px 40px;
+
+    border: none;
+
+    border-radius: 30px;
+
+    background: #333;
+
+    color: white;
+
+    font-size: 1rem;
+
+    cursor: pointer;
+
+}
+#restartBtn:hover {
+
+    opacity: .85;
+
+}
+
