@@ -1,0 +1,382 @@
+html {
+    font-size: 18px;
+}
+main {
+    flex: 1;
+}
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Yu Gothic", sans-serif;
+    background: #f3f3f3;
+    color: #222;
+
+    overflow-y: auto;
+    min-height: 100vh;
+
+    display: flex;
+    flex-direction: column;
+}
+
+/* ===== Header ===== */
+
+.header {
+    height: 60px;
+    background: #ececec;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 0 24px;
+}
+
+nav {
+    display: flex;
+    gap: 0;
+}
+.font-size-area {
+    display: flex;
+    align-items: center;
+}
+
+.font-size-area span {
+    padding: 0 10px;
+    font-size: 14px;
+}
+.font-btn {
+    width: 50px;
+    height: 60px;
+
+    border: none;
+
+    background: #9a9a9a;
+    color: white;
+
+    cursor: pointer;
+}
+
+.font-btn:hover {
+    background: #777;
+}
+
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bar {
+    width: 5px;
+    height: 34px;
+    background: #111;
+}
+
+.logo h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.home-btn,
+.logout-btn,
+.settings-btn{
+  width: 96px;
+    height: 60px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    text-decoration: none;
+}
+.settings-btn {
+    width: 90px;
+    height: 60px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    text-decoration: none;
+
+    background: #a3a3a3;
+    color: white;
+
+    font-weight: bold;
+}
+.home-btn {
+    background: #707070;
+     color: white;
+}
+
+.logout-btn {
+    background: #000;
+     color: white;
+}
+
+/* ===== Main ===== */
+
+.history-container {
+    width: 90%;
+    max-width: 1400px;
+
+    margin: 50px auto;
+}
+
+.history-container h2 {
+    text-align: left;
+    margin-bottom: 40px;
+}
+
+/* ===== Empty ===== */
+
+.empty-history {
+    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    color: #999;
+}
+
+
+.empty-history p {
+    font-size: 1.4rem;
+}
+
+/* ===== 履歴カード(将来用) ===== */
+
+.history-list {
+    width: 100%;
+    margin-top: 30px;
+}
+.history-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 18px 24px;
+    margin-bottom: 15px;
+
+    background: #fff;
+
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+
+    transition: all 0.2s;
+}
+.history-card:hover {
+    background: #fafafa;
+    border-color: #cfcfcf;
+}
+/* ===== Footer ===== */
+
+.footer {
+    border-top: 1px solid #ddd;
+
+    background: #f3f3f3;
+
+    padding: 18px 24px;
+
+    display: flex;
+    justify-content: space-between;
+
+    color: #999;
+}
+
+.footer-links a {
+    color: #999;
+    text-decoration: none;
+}
+
+.footer-links a,
+.footer-links a:visited {
+    color: #999;
+    text-decoration: none;
+}
+
+/* ===== TOP Button ===== */
+
+.top-btn {
+    position: fixed;
+    right: 24px;
+    bottom: 140px;
+
+    width: 56px;
+    height: 56px;
+
+    border-radius: 50%;
+    border: none;
+
+    background: #f6b118;
+    font-size: 20px;
+
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,.2);
+}
+/* ===== Dark Mode ===== */
+
+.dark-mode {
+    background: #252525;
+    color: white;
+}
+.dark-mode .header {
+    background: #2f2f2f;
+}
+
+.dark-mode .logo h1 {
+    color: white;
+}
+
+.dark-mode .bar {
+    background: white;
+}
+
+.dark-mode .font-size-area span {
+    color: white;
+}
+.dark-mode .history-container {
+    background: #2a2a2a;
+}
+.dark-mode .history-container h2 {
+    color: white;
+}
+.dark-mode .empty-history {
+    color: #d0d0d0;
+}
+.dark-mode .empty-history p {
+    color: #d0d0d0;
+}
+.dark-mode .history-card {
+    background: #3a3a3a;
+
+    color: white;
+
+    box-shadow: none;
+
+    border: 1px solid #555;
+}
+.dark-mode .footer {
+    background: #222;
+
+    color: #ccc;
+}
+.dark-mode .footer-links a {
+    color: #ccc;
+}
+.dark-mode .top-btn {
+    background: #d89f12;
+}
+.modal {
+    display: none;
+
+    position: fixed;
+
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 100%;
+
+    background: rgba(0, 0, 0, 0.5);
+
+    justify-content: center;
+    align-items: center;
+
+    z-index: 9999;
+}
+.modal-content {
+
+    width: 500px;
+    max-width: 90%;
+
+    background: white;
+
+    border-radius: 16px;
+
+    padding: 30px;
+
+    box-shadow:
+        0 10px 30px rgba(0,0,0,.25);
+}
+.modal-content h3 {
+
+    text-align: center;
+
+    margin-bottom: 20px;
+
+}
+.policy-text {
+
+    line-height: 1.8;
+
+    text-align: left;
+
+    max-height: 300px;
+
+    overflow-y: auto;
+
+}
+.policy-text p {
+
+    margin-bottom: 12px;
+
+}
+.modal-buttons {
+
+    display: flex;
+
+    justify-content: center;
+
+    margin-top: 20px;
+
+}
+.cancel-btn {
+
+    width: 140px;
+
+    height: 45px;
+
+    border: 1px solid #ccc;
+
+    border-radius: 30px;
+
+    background: white;
+
+    cursor: pointer;
+
+}
+
+
+
+
+.history-card:hover {
+    background-color: #f7f7f7;
+}
+
+.history-date {
+    font-size: 1rem;
+    color: #333;
+}
+
+.favorite-btn {
+    border: none;
+    background: transparent;
+
+    font-size: 24px;
+    cursor: pointer;
+
+    color: #bdbdbd;
+}
+
+.favorite-btn.active {
+    color: #f4b400;
+}

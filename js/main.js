@@ -19,8 +19,16 @@ const clearColorBtnEl = document.getElementById("clearColor");
 const themeInputEl = document.querySelector('.form-row input[type="text"]:not(#colorCode)');
 
 const decideBtnEl = document.querySelector(".decide-btn");
-const generateBtnEl = document.querySelector(".generate-btn");
-generateBtnEl.disabled = true;
+const generateBtnEl =
+    document.querySelector(".generate-btn");
+
+if (generateBtnEl) {
+    generateBtnEl.disabled = true;
+}
+const formRow = document.querySelector(".form-row");
+if (formRow) {
+    formRow.style.display = "none";
+}
 
 const paletteBtnsEl = document.querySelectorAll(".palette-btn");
 

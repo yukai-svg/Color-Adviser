@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>履歴 | Color Adviser</title>
+    <link rel="stylesheet" href="/css/historylist.css">
+</head>
+<body>
+
+<header class="header">
+    <div class="logo">
+        <span class="bar"></span>
+        <h1>Color Adviser</h1>
+    </div>
+
+    <nav>
+
+        <div class="font-size-area">
+            <span>文字サイズ</span>
+            <button class="font-btn" id="font-small">小</button>
+            <button class="font-btn" id="font-medium">中</button>
+            <button class="font-btn" id="font-large">大</button>
+        </div>
+ <a href="settings.html" class="settings-btn">
+            設定
+        </a>
+        <a href="index.html" class="home-btn">HOME</a>
+        <a href="login.html" class="logout-btn">ログアウト</a>
+
+
+    </nav>
+</header>
+
+<main class="history-container">
+
+    <h2>履歴一覧</h2>
+
+ 
+    <div class="empty-history">
+    <p>履歴がありません</p>
+</div>
+   <!-- サンプルデータ表示 -->
+<div class="history-list">
+
+ <div
+    class="history-card"
+    onclick="openHistory(1)"
+>
+    <div class="history-date">
+        2026-08-01 12:00:00
+    </div>
+
+    <button class="favorite-btn active">
+        ★
+    </button>
+</div>
+    <div class="history-card"
+    onclick="openHistory(2)">
+        <div class="history-date">
+            2026-07-30 18:35:22
+        </div>
+
+        <button class="favorite-btn">
+            ☆
+        </button>
+    </div>
+
+    <div class="history-card"
+    onclick="openHistory(3)">
+        <div class="history-date">
+            2026-07-28 09:12:10
+        </div>
+
+        <button class="favorite-btn active">
+            ★
+        </button>
+    </div>
+
+</div>
+  <!-- サンプルデータ表示 -->
+</main>
+<footer class="footer">
+
+    <div>© 2026 Color Adviser</div>
+
+    <div class="footer-links">
+        <a href="#" id="privacyLink">
+            プライバシー
+        </a>
+
+        <a href="#" id="termsLink">
+            利用規約
+        </a>
+    </div>
+
+</footer>
+
+<!-- プライバシーポリシー -->
+<div class="modal" id="privacyModal">
+
+    <div class="modal-content">
+
+        <h3>プライバシーポリシー</h3>
+
+        <div class="policy-text">
+
+            <p>
+                本サービスにアップロードされた画像および入力された情報は、
+                カラーパレット生成および画像処理の目的にのみ利用します。
+            </p>
+
+            <p>
+                登録されたメールアドレスおよびユーザー情報は、
+                ログイン機能およびサービス提供のために利用します。
+            </p>
+
+            <p>
+                当サービス運営者は、アップロードされた画像、
+                生成結果および入力データをAIモデルの学習には利用しません。
+            </p>
+
+            <p>
+                取得した情報を第三者へ提供することはありません。
+            </p>
+
+        </div>
+
+        <div class="modal-buttons">
+
+            <button
+                class="cancel-btn"
+                id="closePrivacy">
+
+                閉じる
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- 利用規約 -->
+<div class="modal" id="termsModal">
+
+    <div class="modal-content">
+
+        <h3>利用規約</h3>
+
+        <div class="policy-text">
+
+            <p>
+                本サービスは卒業研究を目的として提供されています。
+            </p>
+
+            <p>
+                著作権や肖像権を侵害する画像の利用は禁止します。
+            </p>
+
+            <p>
+                公序良俗に反する目的での利用は禁止します。
+            </p>
+
+            <p>
+                利用者がアップロードした画像に関する責任は、
+                利用者本人が負うものとします。
+            </p>
+
+        </div>
+
+        <div class="modal-buttons">
+
+            <button
+                class="cancel-btn"
+                id="closeTerms">
+
+                閉じる
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+<button class="top-btn"id="topBtn">↑</button>
+
+<script src="/js/fontsize.js"></script>
+<script src="/js/main.js"></script>
+<script src="/js/history.js"></script>
+</body>
+
+</html>
