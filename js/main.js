@@ -331,6 +331,32 @@ paletteBtnsEl.forEach((btn, idx) => {
 // --------------------------------------------------
 // 5. 「🎨 色を塗る」ボタン押下 → 解説＆彩色API呼び出し (POST /api/colorize)
 // --------------------------------------------------
+const recolorBtnEl = document.getElementById("recolorBtn");
+const cancelColoringBtnEl = document.getElementById("cancelColoringBtn");
+let currentColorizeController = null;
+
+// 入力フォーム（画像プレビュー・パレット・色/イメージ入力・色塗りボタン）の表示/非表示をまとめて切り替える関数
+function setInputControlsVisible(visible) {
+    const imageArea = document.querySelector(".selected-image-area");
+    const formRow = document.querySelector(".form-row");
+    const generateWrap = document.querySelector(".generate-wrap");
+
+    if (imageArea) imageArea.style.display = visible ? "" : "none";
+    if (paletteContentEl) paletteContentEl.style.display = visible ? "block" : "none";
+    if (formRow) formRow.style.display = visible ? "" : "none";
+    if (generateWrap) generateWrap.style.display = visible ? "" : "none";
+}
+
+// キャンセルボタン押下時の処理
+if (cancelColoringBtnEl) {
+    cancelColoringBtnEl.addEventListener("click", () => {
+        if (currentColorizeController) {
+            currentColorizeController.abort();
+            currentColorizeController = null;
+        }
+    });
+}
+
 if (generateBtnEl) {
     generateBtnEl.addEventListener("click", async () => {
         if (!selectedFile) {
@@ -350,33 +376,17 @@ if (generateBtnEl) {
         }
 
         const themeText = themeInputEl ? themeInputEl.value.trim() : "";
-        uploadBoxEl.style.display =
-    "flex";
-const imageArea =
-    document.querySelector(
-        ".selected-image-area"
-    );
 
-if (imageArea) {
+        // 実行中は二重押し防止＆ローディング画面表示
+        generateBtnEl.disabled = true;
+        if (recolorBtnEl) recolorBtnEl.disabled = true;
 
-    imageArea.style.display =
-        "none";
-
-}
-
-paletteContentEl.style.display =
-    "none";
-
-document.querySelector(
-    ".form-row"
-).style.display =
-    "none";
-
-document.querySelector(
-    ".generate-wrap"
-).style.display =
-    "none";
+        uploadBoxEl.style.display = "flex";
+        setInputControlsVisible(false);
         showOnlySection(coloringContentEl);
+
+        // 通信中断用の AbortController を生成
+        currentColorizeController = new AbortController();
 
         try {
             const formData = new FormData();
@@ -387,6 +397,7 @@ document.querySelector(
             const response = await fetch(`${API_BASE_URL}/api/colorize`, {
                 method: "POST",
                 body: formData,
+                signal: currentColorizeController.signal,
             });
 
             if (!response.ok) {
@@ -453,17 +464,39 @@ if (explanationEl) {
 }
 
 /* ローディング用灰色ボックスを消す */
-uploadBoxEl.style.display =
-    "none";
+            uploadBoxEl.style.display = "none";
 
-/* 着色結果表示 */
-showOnlySection(
-    coloredResultContentEl
-);
+            // 結果表示とともに、下の入力コントロール（前回値が残った状態）も再表示する
+            showOnlySection(coloredResultContentEl);
+            setInputControlsVisible(true);
+          
         } catch (err) {
-            alert(`エラー: ${err.message}`);
-            showOnlySection(paletteContentEl);
+            if (err.name === "AbortError") {
+                // ユーザーによるキャンセル時はエラーアラートを出さずに元の画面へ戻す
+                showOnlySection(paletteContentEl);
+                setInputControlsVisible(true);
+            } else {
+                alert(`エラー: ${err.message}`);
+                showOnlySection(paletteContentEl);
+                setInputControlsVisible(true);
+            }
+        } finally {
+            currentColorizeController = null;
+            generateBtnEl.disabled = false;
+            if (recolorBtnEl) recolorBtnEl.disabled = false;
         }
+    });
+}
+
+// 結果画面の「🔄 塗りなおす」ボタン押下時の処理
+if (recolorBtnEl && generateBtnEl) {
+    recolorBtnEl.addEventListener("click", () => {
+        if (generateBtnEl.disabled) return;
+
+        if (uploadBoxEl) {
+            uploadBoxEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        generateBtnEl.click();
     });
 }
 

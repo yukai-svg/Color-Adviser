@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import time
 from collections import deque
@@ -239,11 +240,16 @@ def _tint_with_palette_guide(colored_img: Image.Image, orig_lineart: Image.Image
     w, h = colored_img.size
     line_rgb = orig_lineart.convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
     # 元の線画の白背景部分を完全な白(255)に近づけ、黒線だけを残す
-    line_clean = line_rgb.point(lambda p: 255 if p > 210 else p)
+    line_clean = line_rgb.point(lambda p: 255 if p > 180 else p)
     return ImageChops.multiply(colored_img, line_clean)
 
 
-def _colorize_with_diffusers(image: Image.Image, colors: list[str], theme: str) -> Image.Image:
+def _colorize_with_diffusers(
+    image: Image.Image,
+    colors: list[str],
+    theme: str,
+    should_cancel=None,
+) -> Image.Image:
     """
     Geminiで英語プロンプト生成 → diffusers (ControlNet Lineart) で彩色 → Pillowで主線乗算仕上げ
     """
@@ -251,23 +257,34 @@ def _colorize_with_diffusers(image: Image.Image, colors: list[str], theme: str) 
     if pipe is None:
         raise AIClientError("diffusersパイプラインが利用できません。")
 
+    if should_cancel and should_cancel():
+        raise AIClientError("ユーザーによって処理がキャンセルされました。")
+
     pos_prompt, neg_prompt = _generate_diffusers_prompts_with_gemini(image, colors, theme)
 
+    if should_cancel and should_cancel():
+        raise AIClientError("ユーザーによって処理がキャンセルされました。")
+
     orig_size = image.size
-    # Stable Diffusion 1.5 に適した8の倍数サイズへリサイズ（長辺384px）
     w, h = orig_size
-    scale = 384.0 / max(w, h)
+    scale = 512.0 / max(w, h)
     gen_w = max(256, int((w * scale) // 8) * 8)
     gen_h = max(256, int((h * scale) // 8) * 8)
 
     control_image = _prepare_controlnet_lineart(image, (gen_w, gen_h))
 
+    import random
     import torch
-    seed = int(hashlib.md5(f"{colors}-{theme}".encode("utf-8")).hexdigest()[:8], 16)
+    seed = random.randint(0, 2**32 - 1)
     generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    # CPU実行時はステップ数を抑えて現実的な待ち時間にする（GPU時は25ステップ）
-    steps = 25 if torch.cuda.is_available() else 8
+    steps = 25 if torch.cuda.is_available() else 16
+
+    # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
+    def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
+        if should_cancel and should_cancel():
+            pipe_obj._interrupt = True
+        return callback_kwargs
 
     output = pipe(
         prompt=pos_prompt,
@@ -277,9 +294,12 @@ def _colorize_with_diffusers(image: Image.Image, colors: list[str], theme: str) 
         guidance_scale=7.5,
         controlnet_conditioning_scale=1.0,
         generator=generator,
+        callback_on_step_end=_on_step_end,
     ).images[0]
 
-    # 元の線画を乗算合成して輪郭線をくっきりさせる
+    if should_cancel and should_cancel():
+        raise AIClientError("ユーザーによって処理がキャンセルされました。")
+
     finished = _tint_with_palette_guide(output, image, colors)
 
     if finished.size != orig_size:
@@ -393,15 +413,24 @@ def generate_color_explanation(colors: list[str], theme: str) -> str:
         raise AIClientError(f"解説文APIの制限エラーが発生しました: {str(e)}") from e
 
 
-def colorize_line_art(image: Image.Image, colors: list[str], theme: str) -> Image.Image:
+class ColorizeCancelledError(Exception):
+    """ユーザー操作により彩色がキャンセルされた場合の例外"""
+    pass
+
+
+def colorize_line_art(
+    image: Image.Image,
+    colors: list[str],
+    theme: str,
+    should_cancel=None,
+) -> Image.Image:
     """
     【2回目の通信：seq 彩色通信】
-    1. Geminiで3色パレット＋イメージを英語プロンプト化
-    2. diffusers (ControlNet Lineart) で陰影・質感つきのAI彩色を実行
-    3. diffusers未導入・エラー時のみPillowフォールバックを使用
     """
     try:
-        return _colorize_with_diffusers(image, colors, theme)
+        return _colorize_with_diffusers(image, colors, theme, should_cancel=should_cancel)
     except Exception as e:
+        if should_cancel and should_cancel():
+            raise ColorizeCancelledError("彩色処理がキャンセルされました。") from e
         print(f"[WARN] diffusers彩色の代替としてPillow彩色を実行します: {e}")
         return _fallback_colorize_with_pillow(image, colors, theme)
