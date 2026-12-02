@@ -1,45 +1,148 @@
-const historyList = document.querySelector(".history-list");
-const emptyHistory = document.querySelector(".empty-history");
+const API_BASE = window.location.port === "8000" ? "" : "http://127.0.0.1:8000";
 
-if (historyList && emptyHistory) {
-    const historyCards =
-        historyList.querySelectorAll(".history-card");
-
-    if (historyCards.length > 0) {
-        emptyHistory.style.display = "none";
-    } else {
-        emptyHistory.style.display = "flex";
-    }
+function escapeHtml(str) {
+    if (str === null || str === undefined) return "";
+    const div = document.createElement("div");
+    div.textContent = String(str);
+    return div.innerHTML;
 }
-document.querySelectorAll(".favorite-btn").forEach(button => {
 
-    button.addEventListener("click", (e) => {
+// ==========================================
+// 1. 履歴一覧画面（historylist.html）の処理
+// ==========================================
+async function initHistoryListPage() {
+    const historyList = document.querySelector(".history-list");
+    const emptyHistory = document.querySelector(".empty-history");
+    if (!historyList) return;
 
-        e.stopPropagation();
+    try {
+        const res = await fetch(`${API_BASE}/api/histories?user_id=1`);
+        if (!res.ok) throw new Error("履歴一覧の取得に失敗");
+        const data = await res.json();
+        const histories = data.histories || [];
 
-        button.classList.toggle("active");
+        // historylist.css に合わせたカード構造で描画
+        historyList.innerHTML = histories.map((item) => {
+            const isSaved = Boolean(item.save_flag);
+            return `
+            <div class="history-card" onclick="openHistory(${item.history_id})">
+                <div class="history-date">
+                    ${escapeHtml(item.used_at)}
+                </div>
+                <button
+                    type="button"
+                    class="favorite-btn ${isSaved ? "active" : ""}"
+                    data-id="${item.history_id}"
+                >${isSaved ? "★" : "☆"}</button>
+            </div>`;
+        }).join("");
 
-        if (button.classList.contains("active")) {
-            button.textContent = "★";
-        } else {
-            button.textContent = "☆";
+        // 0件なら .empty-history を表示、1件以上なら非表示
+        if (emptyHistory) {
+            const historyCards = historyList.querySelectorAll(".history-card");
+            emptyHistory.style.display = historyCards.length > 0 ? "none" : "flex";
         }
 
-    });
+        // ★/☆ お気に入りボタンのクリック処理（MariaDBの save_flag と連動）
+        historyList.querySelectorAll(".favorite-btn").forEach((button) => {
+            button.addEventListener("click", async (e) => {
+                e.stopPropagation();
+                const id = button.dataset.id;
+                const nextState = !button.classList.contains("active");
 
-});
-function openHistory(historyId) {
+                try {
+                    const patchRes = await fetch(
+                        `${API_BASE}/api/histories/${id}/save?save_flag=${nextState}`,
+                        { method: "PATCH" }
+                    );
+                    if (!patchRes.ok) throw new Error("保存フラグ更新失敗");
 
-    window.location.href =
-        `history.html?id=${historyId}`;
-
+                    button.classList.toggle("active", nextState);
+                    button.textContent = nextState ? "★" : "☆";
+                } catch (err) {
+                    console.error(err);
+                    alert("お気に入り状態の更新に失敗しました。");
+                }
+            });
+        });
+    } catch (err) {
+        console.error("履歴一覧の読み込みエラー:", err);
+        if (emptyHistory) {
+            emptyHistory.style.display = "flex";
+        }
+    }
 }
-const params =
-    new URLSearchParams(
-        window.location.search
-    );
 
-const historyId =
-    params.get("id");
+function openHistory(historyId) {
+    window.location.href = `history.html?id=${historyId}`;
+}
 
-console.log(historyId);
+// ==========================================
+// 2. 履歴詳細画面（history.html）の処理
+// ==========================================
+async function initHistoryDetailPage() {
+    const detailContainer = document.querySelector(".history-detail");
+    if (!detailContainer) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const historyId = params.get("id");
+
+    const url = historyId
+        ? `${API_BASE}/api/histories/${historyId}`
+        : `${API_BASE}/api/histories?user_id=1`;
+
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("履歴詳細の取得に失敗");
+        const data = await res.json();
+        const item = historyId ? data : (data.histories && data.histories[0]);
+
+        if (!item) {
+            detailContainer.innerHTML = "<p>表示できる履歴がありません。</p>";
+            return;
+        }
+
+        // 日時
+        const dateEl = detailContainer.querySelector(".history-date");
+        if (dateEl) dateEl.textContent = item.used_at;
+
+        // 着色前・着色後の画像
+        const imgs = detailContainer.querySelectorAll(".history-images img");
+        if (imgs[0]) imgs[0].src = `${API_BASE}${item.original_image_path}`;
+        if (imgs[1]) imgs[1].src = `${API_BASE}${item.colored_image_path}`;
+
+        // メイン・サブ・アクセントカラー
+        const colorsEl = detailContainer.querySelector(".history-colors");
+        if (colorsEl) {
+            const subHtml = item.sub_color
+                ? `<div class="color-row"><span>サブカラー：${escapeHtml(item.sub_color)}</span><div class="color-chip" style="background:${escapeHtml(item.sub_color)}"></div></div>`
+                : `<div class="color-row"><span>サブカラー：AIおまかせ</span></div>`;
+
+            const accentHtml = item.accent_color
+                ? `<div class="color-row"><span>アクセントカラー：${escapeHtml(item.accent_color)}</span><div class="color-chip" style="background:${escapeHtml(item.accent_color)}"></div></div>`
+                : `<div class="color-row"><span>アクセントカラー：AIおまかせ</span></div>`;
+
+            colorsEl.innerHTML = `
+                <div class="color-row">
+                    <span>メインカラー：${escapeHtml(item.main_color)}</span>
+                    <div class="color-chip" style="background:${escapeHtml(item.main_color)}"></div>
+                </div>
+                ${subHtml}
+                ${accentHtml}
+            `;
+        }
+
+        // AI配色アドバイス
+        const expEl = detailContainer.querySelector(".history-explanation p");
+        if (expEl) {
+            expEl.innerHTML = escapeHtml(item.explanation).replace(/\n/g, "<br>");
+        }
+    } catch (err) {
+        console.error("履歴詳細の読み込みエラー:", err);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    initHistoryListPage();
+    initHistoryDetailPage();
+});
