@@ -344,3 +344,105 @@ nav {
     cursor: pointer;
 
 }
+/* ===== 履歴詳細 ===== */
+
+.history-detail {
+    width: 100%;
+
+    background: white;
+
+    border-radius: 12px;
+
+    padding: 40px;
+
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.history-date {
+    font-size: 1.2rem;
+    font-weight: bold;
+
+    margin-bottom: 40px;
+}
+
+.history-content {
+    display: flex;
+    flex-direction: column;
+
+    gap: 40px;
+}
+
+.history-images {
+    display: flex;
+    justify-content: center;
+
+    gap: 60px;
+}
+
+.image-block {
+    text-align: center;
+}
+
+.image-block p {
+    margin-bottom: 12px;
+
+    font-weight: bold;
+}
+
+.image-block img {
+    width: 280px;
+    height: 280px;
+
+    object-fit: contain;
+
+    border: 1px solid #ddd;
+    border-radius: 8px;
+
+    background: white;
+}
+
+.history-colors {
+    width: fit-content;
+
+    margin: 0 auto;
+}
+
+.color-row {
+    display: flex;
+    align-items: center;
+
+    margin-bottom: 15px;
+
+    font-size: 1.1rem;
+}
+
+.color-chip {
+    width: 24px;
+    height: 24px;
+
+    margin-left: 12px;
+
+    border: 1px solid #999;
+
+    border-radius: 4px;
+}
+
+.history-explanation {
+    width: 100%;
+
+    max-width: 800px;
+
+    margin: 0 auto;
+
+    padding: 25px;
+
+    background: #f8f8f8;
+
+    border-radius: 8px;
+
+    line-height: 1.8;
+}
+
+.history-explanation h3 {
+    margin-bottom: 15px;
+}

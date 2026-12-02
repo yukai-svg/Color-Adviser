@@ -36,27 +36,72 @@
 
     <h2>履歴</h2>
 
-    <!-- Javaで履歴が無い場合に表示 -->
-    <div class="empty-history">
-    <p>履歴がありません</p>
+    <div class="history-detail">
+
+        <div class="history-date">
+            2026-08-01 12:00:00
+        </div>
+
+        <div class="history-content">
+
+            <div class="history-images">
+
+                <div class="image-block">
+                    <p>着色前</p>
+                    <img
+                        src="/samplephoto/summer.jpg"
+                        alt="着色前">
+                </div>
+
+                <div class="image-block">
+                    <p>着色後</p>
+                    <img
+                        src="/samplephoto/水彩画夏祭り.jpg"
+                        alt="着色後">
+                </div>
+
+            </div>
+
+            <div class="history-colors">
+
+                <div class="color-row">
+                    <span>メインカラー：#FF130A</span>
+                    <div
+                        class="color-chip"
+                        style="background:#FF130A">
+                    </div>
+                </div>
+
+                <div class="color-row">
+                    <span>サブカラー：#42E7F5</span>
+                    <div
+                        class="color-chip"
+                        style="background:#42E7F5">
+                    </div>
+                </div>
+
+                <div class="color-row">
+                    <span>アクセントカラー：#26D463</span>
+                    <div
+                        class="color-chip"
+                        style="background:#26D463">
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="history-explanation">
+    <h3>AI配色アドバイス</h3>
+
+    <p>
+        青色と赤色の組み合わせは視認性が高く、
+        インパクトのある印象を与える配色です。
+    </p>
 </div>
 
-    <!-- Javaで履歴がある時だけ表示 -->
-    <!--
-    <div class="history-list">
-
-        <div class="history-card">
-            <div class="history-date">
-                2026-08-01 12:00:00
-            </div>
-
-            <div class="history-content">
-                履歴データ
-            </div>
         </div>
 
     </div>
-    -->
 
 </main>
 <footer class="footer">
@@ -168,6 +213,7 @@
 
 <script src="/js/fontsize.js"></script>
 <script src="/js/main.js"></script>
+<script src="/js/history.js"></script>
 </body>
 
 </html>
