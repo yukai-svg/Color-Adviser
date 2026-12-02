@@ -757,3 +757,102 @@ background: #cecece;
     opacity: .8;
 
 }
+
+/* ===== Recolor Button & Result Layout ===== */
+
+.recolor-wrap {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.recolor-btn {
+    padding: 12px 36px;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 30px;
+    background: #8f8f83;
+    color: white;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+
+.recolor-btn:hover {
+    background: #77776c;
+}
+
+.recolor-btn:active {
+    transform: scale(0.98);
+}
+
+.recolor-btn:disabled {
+    background: #bdbdbd;
+    color: white;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.recolor-note {
+    font-size: 0.85rem;
+    color: #7a7a7a;
+    text-align: center;
+}
+
+/* ダークモード対応 */
+.dark-mode .recolor-btn {
+    background: #154f9b;
+    color: white;
+}
+
+.dark-mode .recolor-btn:hover {
+    background: #103d78;
+}
+
+.dark-mode .recolor-btn:disabled {
+    background: #555;
+    color: #aaa;
+}
+
+.dark-mode .recolor-note {
+    color: #d0d0d0;
+}
+
+.dark-mode .explanation-box {
+    background: #3a3a3a !important;
+    color: white;
+}
+
+/* ===== Cancel Coloring Button ===== */
+
+.cancel-coloring-btn {
+    margin-top: 24px;
+    padding: 10px 28px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    border: 1px solid #999;
+    border-radius: 30px;
+    background: white;
+    color: #555;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.cancel-coloring-btn:hover {
+    background: #e5e5e5;
+    color: #222;
+    border-color: #666;
+}
+
+.dark-mode .cancel-coloring-btn {
+    background: #3a3a3a;
+    color: #eee;
+    border-color: #777;
+}
+
+.dark-mode .cancel-coloring-btn:hover {
+    background: #555;
+    color: white;
+}

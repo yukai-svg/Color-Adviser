@@ -1,12 +1,18 @@
+import asyncio
 import io
 import json
 from typing import Optional
 from PIL import Image
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from ai_client import AIClientError, colorize_line_art, generate_color_explanation
+from ai_client import (
+    AIClientError,
+    ColorizeCancelledError,
+    colorize_line_art,
+    generate_color_explanation,
+)
 from color_logic import generate_palettes
 from image_proc import image_to_base64_data_url, prepare_image
 from database import (
@@ -43,10 +49,6 @@ async def create_palette(
     main_color: str = Form(..., description="メインカラー（例: #FF130A）"),
     image: Optional[UploadFile] = File(None, description="検証用の線画画像（任意）"),
 ):
-    """
-    【シーケンス 1.1: 計算を要求する()】
-    画像の透過チェック・白背景合成と、メインカラーからの3パレット計算を行う。
-    """
     has_transparency = False
     processed_image_url = None
 
@@ -73,18 +75,12 @@ async def create_palette(
 
 @app.post("/api/colorize")
 async def colorize_image(
+    request: Request,
     image: UploadFile = File(..., description="線画画像ファイル"),
     colors: str = Form(..., description='選択パレットのJSON配列文字列（例: ["#FF130A", "#0AF6FF", "#0AFF8E"]）'),
     theme: str = Form("", description="希望のイメージ・雰囲気"),
 ):
-    """
-    【シーケンス 2.1: 処理を要求する()】
-    1. 画像前処理（透過がある場合は白背景合成）
-    2. 解説文通信（Geminiテキストモデル）
-    3. 彩色通信（Gemini画像生成モデル）
-    4. 画像ファイル保存＆MariaDB履歴登録
-    """
-    # パレットのJSONパース（カンマ区切り文字列でも受け取れるよう柔軟に対応）
+    # パレットのJSONパース
     try:
         parsed_colors = json.loads(colors)
         if not isinstance(parsed_colors, list) or len(parsed_colors) == 0:
@@ -102,12 +98,42 @@ async def colorize_image(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"画像データの処理に失敗しました: {str(e)}")
 
-    # 2段階のGemini API通信（解説文生成 → 彩色画像生成）
+    # ブラウザのキャンセル状態（切断）をバックグラウンドで監視するフラグ
+    cancelled_flag = False
+    loop = asyncio.get_running_loop()
+
+    async def watch_disconnect():
+        nonlocal cancelled_flag
+        while not cancelled_flag:
+            if await request.is_disconnected():
+                cancelled_flag = True
+                print("[INFO] クライアントからキャンセルされたため、AI彩色を中断します。")
+                break
+            await asyncio.sleep(0.3)
+
+    watcher_task = asyncio.create_task(watch_disconnect())
+
     try:
-        explanation = generate_color_explanation(parsed_colors, theme)
-        colored_img = colorize_line_art(base_img, parsed_colors, theme)
+        # 重いAI処理を別スレッドで実行しつつ、キャンセル時は即中断
+        explanation = await loop.run_in_executor(
+            None, generate_color_explanation, parsed_colors, theme
+        )
+        if cancelled_flag:
+            raise ColorizeCancelledError()
+
+        colored_img = await loop.run_in_executor(
+            None,
+            lambda: colorize_line_art(
+                base_img, parsed_colors, theme, should_cancel=lambda: cancelled_flag
+            ),
+        )
+    except ColorizeCancelledError:
+        return {"status": "cancelled"}
     except AIClientError as e:
         raise HTTPException(status_code=502, detail=str(e))
+    finally:
+        cancelled_flag = True
+        watcher_task.cancel()
 
     # 画像をディスクに保存し、MariaDBのhistoriesテーブルへ登録
     history_id = None
@@ -128,7 +154,6 @@ async def colorize_image(
             save_flag=False,
         )
     except Exception as e:
-        # DB保存に失敗しても彩色結果自体は画面に返せるようログ出力に留める
         print(f"[WARNING] 履歴のDB保存に失敗しました: {e}")
 
     return {
