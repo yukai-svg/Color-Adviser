@@ -1,11 +1,22 @@
+import io
 import json
 from typing import Optional
+from PIL import Image
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from ai_client import AIClientError, colorize_line_art, generate_color_explanation
 from color_logic import generate_palettes
 from image_proc import image_to_base64_data_url, prepare_image
+from database import (
+    STORAGE_DIR,
+    save_image_file,
+    insert_history,
+    get_user_histories,
+    get_history_by_id,
+    update_save_flag,
+)
 
 app = FastAPI(title="Color Adviser API")
 
@@ -17,6 +28,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 保存した履歴画像（/kcs/xxx.png）をブラウザから表示できるように静的配信する
+app.mount("/kcs", StaticFiles(directory=str(STORAGE_DIR)), name="kcs")
 
 
 @app.get("/")
@@ -68,6 +82,7 @@ async def colorize_image(
     1. 画像前処理（透過がある場合は白背景合成）
     2. 解説文通信（Geminiテキストモデル）
     3. 彩色通信（Gemini画像生成モデル）
+    4. 画像ファイル保存＆MariaDB履歴登録
     """
     # パレットのJSONパース（カンマ区切り文字列でも受け取れるよう柔軟に対応）
     try:
@@ -82,6 +97,7 @@ async def colorize_image(
     # 画像読み込み・白背景合成
     try:
         image_bytes = await image.read()
+        raw_img = Image.open(io.BytesIO(image_bytes))
         base_img, has_transparency = prepare_image(image_bytes)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"画像データの処理に失敗しました: {str(e)}")
@@ -93,9 +109,70 @@ async def colorize_image(
     except AIClientError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
+    # 画像をディスクに保存し、MariaDBのhistoriesテーブルへ登録
+    history_id = None
+    try:
+        orig_path = save_image_file(raw_img, "image")
+        line_path = save_image_file(base_img, "line")
+        result_path = save_image_file(colored_img, "result")
+
+        history_id = insert_history(
+            user_id=1,
+            original_image_path=orig_path,
+            colored_image_path=result_path,
+            transparent_image_path=line_path,
+            theme_text=theme,
+            colors=parsed_colors,
+            explanation=explanation,
+            palette=parsed_colors,
+            save_flag=False,
+        )
+    except Exception as e:
+        # DB保存に失敗しても彩色結果自体は画面に返せるようログ出力に留める
+        print(f"[WARNING] 履歴のDB保存に失敗しました: {e}")
+
     return {
+        "history_id": history_id,
         "explanation": explanation,
         "colored_image": image_to_base64_data_url(colored_img),
         "used_colors": parsed_colors,
         "has_transparency": has_transparency,
     }
+
+
+# 履歴一覧取得API（historylist.html 用）
+@app.get("/api/histories")
+async def api_get_histories(user_id: int = 1, saved_only: bool = False):
+    try:
+        histories = get_user_histories(user_id=user_id, saved_only=saved_only)
+        return {"histories": histories}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"履歴の取得に失敗しました: {str(e)}")
+
+
+# 履歴1件詳細取得API（history.html?id=○○ 用）
+@app.get("/api/histories/{history_id}")
+async def api_get_history_detail(history_id: int):
+    try:
+        item = get_history_by_id(history_id=history_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="履歴が見つかりません")
+        return item
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"履歴詳細の取得に失敗しました: {str(e)}")
+
+
+# お気に入り（保存フラグ）切り替えAPI
+@app.patch("/api/histories/{history_id}/save")
+async def api_toggle_save_history(history_id: int, save_flag: bool):
+    try:
+        updated = update_save_flag(history_id=history_id, save_flag=save_flag)
+        if not updated:
+            raise HTTPException(status_code=404, detail="対象の履歴が見つかりません")
+        return {"history_id": history_id, "save_flag": save_flag}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"保存状態の更新に失敗しました: {str(e)}")
