@@ -921,3 +921,118 @@ background: #cecece;
 
 }
 
+/* ===== Explanation Box & Copy Button ===== */
+
+.explanation-box {
+    margin-top: 16px;
+    padding: 16px;
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    text-align: left;
+    line-height: 1.7;
+}
+
+.explanation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.explanation-text {
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 4px;
+    transition: background 0.15s;
+}
+
+.explanation-text:hover {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.copy-explanation-btn {
+    padding: 5px 14px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    border: 1px solid #bbb;
+    border-radius: 20px;
+    background: white;
+    color: #444;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.copy-explanation-btn:hover {
+    background: #ececec;
+    border-color: #888;
+}
+
+.copy-explanation-btn.copied {
+    background: #2e7d32;
+    color: white;
+    border-color: #2e7d32;
+}
+
+/* ダークモード対応 */
+.dark-mode .explanation-box {
+    background: #3a3a3a;
+    border-color: #555;
+    color: white;
+}
+
+.dark-mode .explanation-text:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.dark-mode .copy-explanation-btn {
+    background: #4a4a4a;
+    color: #eee;
+    border-color: #777;
+}
+
+.dark-mode .copy-explanation-btn:hover {
+    background: #5a5a5a;
+}
+
+.dark-mode .copy-explanation-btn.copied {
+    background: #2e7d32;
+    color: white;
+    border-color: #2e7d32;
+}
+
+/* ===== Color Box Copy & Toast Notification ===== */
+
+.color-box {
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.color-box:hover {
+    transform: scale(1.2);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.copy-toast {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    padding: 10px 20px;
+    border-radius: 30px;
+    background: #2e7d32;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: bold;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 10000;
+}
+
+.copy-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+

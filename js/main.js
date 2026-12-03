@@ -592,3 +592,102 @@ if (restartBtnEl) {
     );
 
 }
+
+// --------------------------------------------------
+// 7. 解説文のクリップボードコピー機能
+// --------------------------------------------------
+const copyExplanationBtnEl = document.getElementById("copyExplanationBtn");
+const aiExplanationEl = document.getElementById("aiExplanation");
+
+async function copyExplanationText() {
+    if (!aiExplanationEl) return;
+    const textToCopy = aiExplanationEl.textContent.trim();
+    if (!textToCopy) return;
+
+    try {
+        await navigator.clipboard.writeText(textToCopy);
+        if (copyExplanationBtnEl) {
+            const originalLabel = copyExplanationBtnEl.textContent;
+            copyExplanationBtnEl.textContent = "✅ コピーしました！";
+            copyExplanationBtnEl.classList.add("copied");
+
+            setTimeout(() => {
+                copyExplanationBtnEl.textContent = originalLabel;
+                copyExplanationBtnEl.classList.remove("copied");
+            }, 2000);
+        }
+    } catch (err) {
+        alert("クリップボードへのコピーに失敗しました。");
+    }
+}
+
+if (copyExplanationBtnEl) {
+    copyExplanationBtnEl.addEventListener("click", copyExplanationText);
+}
+
+if (aiExplanationEl) {
+    aiExplanationEl.addEventListener("click", copyExplanationText);
+}
+
+// --------------------------------------------------
+// 8. カラーパレットの各色クリックでHEXコードをクリップボードへコピー
+// --------------------------------------------------
+
+// rgb(r, g, b) 形式の文字列を #RRGGBB 形式に変換するヘルパー関数
+function normalizeToHex(colorStr) {
+    if (!colorStr) return "";
+    const trimmed = colorStr.trim();
+    if (trimmed.startsWith("#")) {
+        return trimmed.toUpperCase();
+    }
+    const rgbMatch = trimmed.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (rgbMatch) {
+        const toHex = (n) => Number(n).toString(16).padStart(2, "0").toUpperCase();
+        return `#${toHex(rgbMatch[1])}${toHex(rgbMatch[2])}${toHex(rgbMatch[3])}`;
+    }
+    return trimmed.toUpperCase();
+}
+
+// コピー完了時に画面右下に一時表示する通知（トースト）
+function showCopyToast(message) {
+    let toast = document.getElementById("copyToast");
+    if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "copyToast";
+        toast.className = "copy-toast";
+        document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add("show");
+
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 1800);
+}
+
+// パレット選択ボタン内の色ボックス、および結果画面の使用パレット色ボックスのクリックを監視
+document.addEventListener("click", async (e) => {
+    // クリックされた要素が .color-box か、パレット内の色スウォッチか判定
+    const colorBox = e.target.closest(".color-box, .palette-color, .swatch");
+    if (!colorBox) return;
+
+    // 結果画面の使用パレット(.selected-palette内の.color-box)の場合は親ボタンの選択処理を邪魔しない
+    // パレット選択ボタン(.palette-btn)内の色ボックスをクリックした場合は、パレット選択も同時に行いつつコピーする
+    const rawColor =
+        colorBox.dataset.color ||
+        colorBox.getAttribute("title") ||
+        colorBox.style.backgroundColor ||
+        getComputedStyle(colorBox).backgroundColor;
+
+    const hexCode = normalizeToHex(rawColor);
+    if (!hexCode || hexCode === "TRANSPARENT" || hexCode === "RGBA(0, 0, 0, 0)") return;
+
+    try {
+        await navigator.clipboard.writeText(hexCode);
+        showCopyToast(`📋 ${hexCode} をコピーしました！`);
+    } catch (err) {
+        console.error("HEXコードのコピーに失敗しました:", err);
+    }
+});
+
