@@ -469,13 +469,31 @@ if (explanationEl) {
             // 結果表示とともに、下の入力コントロール（前回値が残った状態）も再表示する
             showOnlySection(coloredResultContentEl);
             setInputControlsVisible(true);
-          
+          const imageArea =
+    document.querySelector(
+        ".selected-image-area"
+    );
+
+if (imageArea) {
+    imageArea.style.display =
+        "none";
+}
+
+paletteContentEl.style.display =
+    "none";
+
         } catch (err) {
-            if (err.name === "AbortError") {
-                // ユーザーによるキャンセル時はエラーアラートを出さずに元の画面へ戻す
-                showOnlySection(paletteContentEl);
-                setInputControlsVisible(true);
-            } else {
+           if (err.name === "AbortError") {
+
+    uploadBoxEl.style.display = "none";
+
+    if (coloringContentEl) {
+        coloringContentEl.style.display = "none";
+    }
+
+    setInputControlsVisible(true);
+
+} else {
                 alert(`エラー: ${err.message}`);
                 showOnlySection(paletteContentEl);
                 setInputControlsVisible(true);
