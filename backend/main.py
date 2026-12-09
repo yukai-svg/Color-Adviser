@@ -22,6 +22,12 @@ from database import (
     get_user_histories,
     get_history_by_id,
     update_save_flag,
+    cleanup_storage_and_histories,
+    ensure_user_and_ui_tables,
+    register_user,
+    authenticate_user,
+    get_user_ui_settings,
+    update_user_ui_settings,
 )
 
 app = FastAPI(title="Color Adviser API")
@@ -219,3 +225,84 @@ from database import (
 @app.on_event("startup")
 def run_initial_storage_cleanup():
     cleanup_storage_and_histories()
+
+@app.on_event("startup")
+def run_startup_tasks():
+    ensure_user_and_ui_tables()
+    cleanup_storage_and_histories()
+
+
+@app.post("/api/register")
+async def api_register(
+    username: str = Form(...),
+    password: str = Form(...),
+):
+    username = username.strip()
+    if not username or len(username) > 50:
+        raise HTTPException(status_code=400, detail="ユーザ名は1〜50文字で入力してください。")
+    if len(password) < 4:
+        raise HTTPException(status_code=400, detail="パスワードは4文字以上で入力してください。")
+
+    try:
+        user = register_user(username, password)
+        return {"status": "ok", "user": user}
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@app.post("/api/login")
+async def api_login(
+    username: str = Form(...),
+    password: str = Form(...),
+):
+    user = authenticate_user(username.strip(), password)
+    if not user:
+        raise HTTPException(status_code=401, detail="ユーザ名またはパスワードが正しくありません。")
+    return {"status": "ok", "user": user}
+
+
+@app.get("/api/users/{user_id}/settings")
+async def api_get_user_settings(user_id: int):
+    return get_user_ui_settings(user_id)
+
+
+@app.patch("/api/users/{user_id}/settings")
+async def api_update_user_settings(
+    user_id: int,
+    font_size: Optional[int] = None,
+    theme: Optional[bool] = None,
+    p_type_output: Optional[bool] = None,
+    d_type_output: Optional[bool] = None,
+):
+    return update_user_ui_settings(
+        user_id=user_id,
+        font_size=font_size,
+        theme=theme,
+        p_type_output=p_type_output,
+        d_type_output=d_type_output,
+    )
+
+
+@app.patch("/api/users/{user_id}/profile")
+async def api_update_user_profile(
+    user_id: int,
+    username: Optional[str] = Form(None),
+    new_password: Optional[str] = Form(None),
+):
+    result = {}
+    if username is not None:
+        cleaned = username.strip()
+        if not cleaned or len(cleaned) > 50:
+            raise HTTPException(status_code=400, detail="ユーザー名は1〜50文字で入力してください。")
+        try:
+            result["username"] = update_username(user_id, cleaned)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+
+    if new_password is not None:
+        if len(new_password) < 4:
+            raise HTTPException(status_code=400, detail="パスワードは4文字以上で入力してください。")
+        update_user_password(user_id, new_password)
+        result["password_updated"] = True
+
+    return {"status": "ok", **result}
