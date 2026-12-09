@@ -132,6 +132,7 @@ nav {
     font-weight: bold;
 }
 
+.login-card input[type="text"],
 .login-card input[type="email"],
 .login-card input[type="password"] {
     width: 100%;

@@ -6,6 +6,10 @@ from dotenv import load_dotenv
 import pymysql
 from pymysql.cursors import DictCursor
 from PIL import Image
+import hashlib
+import hmac
+import secrets
+
 
 load_dotenv()
 
@@ -277,5 +281,216 @@ def cleanup_storage_and_histories(
         conn.rollback()
         print(f"[WARNING] ストレージクレンジング中にエラーが発生しました: {e}")
         return {"deleted_records": 0, "deleted_files": 0}
+    finally:
+        conn.close()
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return f"{salt}${dk.hex()}"
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, expected_hex = stored_hash.split("$", 1)
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def ensure_user_and_ui_tables() -> None:
+    """7.1.1 ユーザ管理テーブル と 7.1.4 UI設定テーブル がなければ自動作成する"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            # 7.1.1 ユーザ管理テーブル
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    user_id INT AUTO_INCREMENT PRIMARY KEY,
+                    username VARCHAR(50) NOT NULL UNIQUE,
+                    password VARCHAR(255) NOT NULL,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                )
+                """
+            )
+            # 7.1.4 UI設定テーブル
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS ui_settings (
+                    user_id INT PRIMARY KEY,
+                    font_size INT(1) NOT NULL DEFAULT 1,
+                    theme BOOLEAN NOT NULL DEFAULT TRUE,
+                    p_type_output BOOLEAN NOT NULL DEFAULT FALSE,
+                    d_type_output BOOLEAN NOT NULL DEFAULT FALSE,
+                    CONSTRAINT fk_ui_settings_user
+                        FOREIGN KEY (user_id) REFERENCES users(user_id)
+                        ON DELETE CASCADE
+                )
+                """
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_user_ui_settings(user_id: int) -> dict:
+    """7.1.4 UI設定テーブルから指定ユーザの設定を取得する"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT font_size, theme, p_type_output, d_type_output
+                FROM ui_settings
+                WHERE user_id = %s
+                """,
+                (user_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                # レコード未作成の場合は設計書のデフォルト値を作成して返す
+                cursor.execute("INSERT IGNORE INTO ui_settings (user_id) VALUES (%s)", (user_id,))
+                conn.commit()
+                return {
+                    "font_size": 1,
+                    "theme": True,
+                    "p_type_output": False,
+                    "d_type_output": False,
+                }
+            return {
+                "font_size": int(row["font_size"]),
+                "theme": bool(row["theme"]),
+                "p_type_output": bool(row["p_type_output"]),
+                "d_type_output": bool(row["d_type_output"]),
+            }
+    finally:
+        conn.close()
+
+
+def update_user_ui_settings(
+    user_id: int,
+    font_size: int | None = None,
+    theme: bool | None = None,
+    p_type_output: bool | None = None,
+    d_type_output: bool | None = None,
+) -> dict:
+    """7.1.4 UI設定テーブルを更新する"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("INSERT IGNORE INTO ui_settings (user_id) VALUES (%s)", (user_id,))
+            if font_size is not None:
+                cursor.execute("UPDATE ui_settings SET font_size = %s WHERE user_id = %s", (font_size, user_id))
+            if theme is not None:
+                cursor.execute("UPDATE ui_settings SET theme = %s WHERE user_id = %s", (theme, user_id))
+            if p_type_output is not None:
+                cursor.execute("UPDATE ui_settings SET p_type_output = %s WHERE user_id = %s", (p_type_output, user_id))
+            if d_type_output is not None:
+                cursor.execute("UPDATE ui_settings SET d_type_output = %s WHERE user_id = %s", (d_type_output, user_id))
+        conn.commit()
+        return get_user_ui_settings(user_id)
+    finally:
+        conn.close()
+
+
+def register_user(username: str, password: str) -> dict:
+    """新規ユーザ登録＋UI設定初期レコード作成"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT user_id FROM users WHERE username = %s", (username,))
+            if cursor.fetchone():
+                raise ValueError("そのユーザ名はすでに使われています。")
+
+            hashed = _hash_password(password)
+            cursor.execute(
+                "INSERT INTO users (username, password) VALUES (%s, %s)",
+                (username, hashed),
+            )
+            user_id = cursor.lastrowid
+            cursor.execute("INSERT INTO ui_settings (user_id) VALUES (%s)", (user_id,))
+        conn.commit()
+        return {
+            "user_id": user_id,
+            "username": username,
+            "ui_settings": {
+                "font_size": 1,
+                "theme": True,
+                "p_type_output": False,
+                "d_type_output": False,
+            },
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def authenticate_user(username: str, password: str) -> dict | None:
+    """ログイン認証。成功時はユーザ情報とUI設定を返す"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT user_id, username, password FROM users WHERE username = %s",
+                (username,),
+            )
+            row = cursor.fetchone()
+            if not row or not _verify_password(password, row["password"]):
+                return None
+
+        ui_settings = get_user_ui_settings(row["user_id"])
+        return {
+            "user_id": row["user_id"],
+            "username": row["username"],
+            "ui_settings": ui_settings,
+        }
+    finally:
+        conn.close()
+
+def update_username(user_id: int, new_username: str) -> str:
+    """ユーザー名を変更する（一意制約チェック付き）"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT user_id FROM users WHERE username = %s AND user_id != %s",
+                (new_username, user_id),
+            )
+            if cursor.fetchone():
+                raise ValueError("そのユーザー名はすでに使用されています。")
+
+            cursor.execute(
+                "UPDATE users SET username = %s WHERE user_id = %s",
+                (new_username, user_id),
+            )
+        conn.commit()
+        return new_username
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def update_user_password(user_id: int, new_password: str) -> None:
+    """パスワードをハッシュ化して更新する"""
+    conn = get_db_connection()
+    try:
+        hashed = _hash_password(new_password)
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "UPDATE users SET password = %s WHERE user_id = %s",
+                (hashed, user_id),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
