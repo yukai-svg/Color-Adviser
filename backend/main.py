@@ -153,6 +153,9 @@ async def colorize_image(
             palette=parsed_colors,
             save_flag=False,
         )
+
+        cleanup_storage_and_histories()
+
     except Exception as e:
         print(f"[WARNING] 履歴のDB保存に失敗しました: {e}")
 
@@ -201,3 +204,18 @@ async def api_toggle_save_history(history_id: int, save_flag: bool):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"保存状態の更新に失敗しました: {str(e)}")
+
+
+from database import (
+    STORAGE_DIR,
+    save_image_file,
+    insert_history,
+    get_user_histories,
+    get_history_by_id,
+    update_save_flag,
+    cleanup_storage_and_histories,  # ← 追加
+)
+
+@app.on_event("startup")
+def run_initial_storage_cleanup():
+    cleanup_storage_and_histories()

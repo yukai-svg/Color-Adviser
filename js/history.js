@@ -15,62 +15,126 @@ async function initHistoryListPage() {
     const emptyHistory = document.querySelector(".empty-history");
     if (!historyList) return;
 
-    try {
-        const res = await fetch(`${API_BASE}/api/histories?user_id=1`);
-        if (!res.ok) throw new Error("履歴一覧の取得に失敗");
-        const data = await res.json();
-        const histories = data.histories || [];
+    const filterAllBtn = document.getElementById("filterAllBtn");
+    const filterSavedBtn = document.getElementById("filterSavedBtn");
+    let isSavedOnlyMode = false;
 
-        // historylist.css に合わせたカード構造で描画
-        historyList.innerHTML = histories.map((item) => {
-            const isSaved = Boolean(item.save_flag);
-            return `
-            <div class="history-card" onclick="openHistory(${item.history_id})">
-                <div class="history-date">
-                    ${escapeHtml(item.used_at)}
-                </div>
-                <button
-                    type="button"
-                    class="favorite-btn ${isSaved ? "active" : ""}"
-                    data-id="${item.history_id}"
-                >${isSaved ? "★" : "☆"}</button>
-            </div>`;
-        }).join("");
+    async function loadHistories(savedOnly = false) {
+        isSavedOnlyMode = savedOnly;
 
-        // 0件なら .empty-history を表示、1件以上なら非表示
-        if (emptyHistory) {
-            const historyCards = historyList.querySelectorAll(".history-card");
-            emptyHistory.style.display = historyCards.length > 0 ? "none" : "flex";
-        }
+        try {
+            const res = await fetch(`${API_BASE}/api/histories?user_id=1&saved_only=${savedOnly}`);
+            if (!res.ok) throw new Error("履歴一覧の取得に失敗");
+            const data = await res.json();
+            const histories = data.histories || [];
 
-        // ★/☆ お気に入りボタンのクリック処理（MariaDBの save_flag と連動）
-        historyList.querySelectorAll(".favorite-btn").forEach((button) => {
-            button.addEventListener("click", async (e) => {
-                e.stopPropagation();
-                const id = button.dataset.id;
-                const nextState = !button.classList.contains("active");
+            // historylist.css に合わせたカード構造で描画
+            // サムネイル・イメージ文・メインカラー・日時・お気に入り★を表示するカード構造
+            historyList.innerHTML = histories.map((item) => {
+                const isSaved = Boolean(item.save_flag);
+                const thumbUrl = item.colored_image_path
+                    ? `${API_BASE}${item.colored_image_path}`
+                    : "";
+                const themeLabel = item.theme_text && item.theme_text.trim() !== ""
+                    ? escapeHtml(item.theme_text)
+                    : "イメージ指定なし";
+                const themeClass = item.theme_text && item.theme_text.trim() !== ""
+                    ? "history-theme"
+                    : "history-theme is-empty";
+                const mainColor = item.main_color ? escapeHtml(item.main_color) : "";
 
-                try {
-                    const patchRes = await fetch(
-                        `${API_BASE}/api/histories/${id}/save?save_flag=${nextState}`,
-                        { method: "PATCH" }
-                    );
-                    if (!patchRes.ok) throw new Error("保存フラグ更新失敗");
+                const colorBadgeHtml = mainColor
+                    ? `<span class="history-color-badge">
+                           <span class="history-color-dot" style="background:${mainColor};"></span>
+                           ${mainColor}
+                       </span>`
+                    : "";
 
-                    button.classList.toggle("active", nextState);
-                    button.textContent = nextState ? "★" : "☆";
-                } catch (err) {
-                    console.error(err);
-                    alert("お気に入り状態の更新に失敗しました。");
-                }
+                const thumbHtml = thumbUrl
+                    ? `<div class="history-thumb-wrap">
+                           <img src="${thumbUrl}" alt="着色後サムネイル" class="history-thumb">
+                       </div>`
+                    : "";
+
+                return `
+                <div class="history-card" onclick="openHistory(${item.history_id})">
+                    <div class="history-card-left">
+                        ${thumbHtml}
+                        <div class="history-card-info">
+                            <div class="${themeClass}">${themeLabel}</div>
+                            <div class="history-meta-row">
+                                ${colorBadgeHtml}
+                                <span class="history-date">${escapeHtml(item.used_at)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="favorite-btn ${isSaved ? "active" : ""}"
+                        data-id="${item.history_id}"
+                        title="お気に入り切り替え"
+                    >${isSaved ? "★" : "☆"}</button>
+                </div>`;
+            }).join("");
+
+            // 0件なら .empty-history を表示、1件以上なら非表示
+            if (emptyHistory) {
+                const historyCards = historyList.querySelectorAll(".history-card");
+                emptyHistory.style.display = historyCards.length > 0 ? "none" : "flex";
+            }
+
+            // ★/☆ お気に入りボタンのクリック処理（MariaDBの save_flag と連動）
+            historyList.querySelectorAll(".favorite-btn").forEach((button) => {
+                button.addEventListener("click", async (e) => {
+                    e.stopPropagation();
+                    const id = button.dataset.id;
+                    const nextState = !button.classList.contains("active");
+
+                    try {
+                        const patchRes = await fetch(
+                            `${API_BASE}/api/histories/${id}/save?save_flag=${nextState}`,
+                            { method: "PATCH" }
+                        );
+                        if (!patchRes.ok) throw new Error("保存フラグ更新失敗");
+
+                        // 「★ お気に入りのみ」表示中に星を外したら即座に一覧を再描画して除外
+                        if (isSavedOnlyMode && !nextState) {
+                            await loadHistories(true);
+                        } else {
+                            button.classList.toggle("active", nextState);
+                            button.textContent = nextState ? "★" : "☆";
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        alert("お気に入り状態の更新に失敗しました。");
+                    }
+                });
             });
-        });
-    } catch (err) {
-        console.error("履歴一覧の読み込みエラー:", err);
-        if (emptyHistory) {
-            emptyHistory.style.display = "flex";
+        } catch (err) {
+            console.error("履歴一覧の読み込みエラー:", err);
+            if (emptyHistory) {
+                emptyHistory.style.display = "flex";
+            }
         }
     }
+
+    // 「すべて表示」「★ お気に入りのみ」タブ切り替えイベント
+    if (filterAllBtn && filterSavedBtn) {
+        filterAllBtn.addEventListener("click", () => {
+            filterAllBtn.classList.add("active");
+            filterSavedBtn.classList.remove("active");
+            loadHistories(false);
+        });
+
+        filterSavedBtn.addEventListener("click", () => {
+            filterSavedBtn.classList.add("active");
+            filterAllBtn.classList.remove("active");
+            loadHistories(true);
+        });
+    }
+
+    // 初回読み込み（すべて表示）
+    await loadHistories(false);
 }
 
 function openHistory(historyId) {
