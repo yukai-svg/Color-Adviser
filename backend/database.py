@@ -147,3 +147,135 @@ def update_save_flag(history_id: int, save_flag: bool) -> bool:
         raise
     finally:
         conn.close()
+
+
+import os
+from pathlib import Path
+
+# クレンジング設定（必要に応じて数値を変更できます）
+RETENTION_DAYS = 30            # 保存期間（日）
+MAX_NON_FAVORITE_COUNT = 50   # お気に入り以外の最大保持件数（FIFO上限）
+
+
+def _delete_kcs_file(web_path: str | None) -> bool:
+    """
+    '/kcs/xxxx.png' 形式のパスを受け取り、STORAGE_DIR 内の実ファイルを削除する
+    """
+    if not web_path:
+        return False
+    filename = Path(web_path).name  # パストラバーサル防止のためファイル名のみ抽出
+    target_path = STORAGE_DIR / filename
+    try:
+        if target_path.is_file():
+            target_path.unlink()
+            return True
+    except Exception as e:
+        print(f"[WARNING] 画像ファイルの削除に失敗しました ({target_path}): {e}")
+    return False
+
+
+def cleanup_storage_and_histories(
+    retention_days: int = RETENTION_DAYS,
+    max_count: int = MAX_NON_FAVORITE_COUNT,
+) -> dict:
+    """
+    ストレージクレンジング機能（お気に入りは保護）:
+      1. save_flag = FALSE かつ retention_days 日以上経過した履歴を削除
+      2. 残った save_flag = FALSE の履歴が max_count 件を超えていれば、古い順（FIFO）に超過分を削除
+    """
+    conn = get_db_connection()
+    deleted_records = 0
+    deleted_files = 0
+
+    try:
+        with conn.cursor() as cursor:
+            # 1. 30日以上経過した「お気に入り以外」の履歴を取得
+            cursor.execute(
+                """
+                SELECT history_id, original_image_path, colored_image_path, transparent_image_path
+                FROM histories
+                WHERE (save_flag = FALSE OR save_flag = 0 OR save_flag IS NULL)
+                  AND used_at < (NOW() - INTERVAL %s DAY)
+                """,
+                (retention_days,),
+            )
+            expired_rows = list(cursor.fetchall())
+
+            # 2. 期限切れを除いた残りの「お気に入り以外」の履歴を古い順（FIFO）で取得
+            cursor.execute(
+                """
+                SELECT history_id, original_image_path, colored_image_path, transparent_image_path
+                FROM histories
+                WHERE (save_flag = FALSE OR save_flag = 0 OR save_flag IS NULL)
+                  AND used_at >= (NOW() - INTERVAL %s DAY)
+                ORDER BY used_at ASC, history_id ASC
+                """,
+                (retention_days,),
+            )
+            active_non_fav_rows = list(cursor.fetchall())
+
+            # 上限件数を超えている場合、先頭（＝最も古いレコード）から超過分を抽出
+            overflow_rows = []
+            if len(active_non_fav_rows) > max_count:
+                overflow_count = len(active_non_fav_rows) - max_count
+                overflow_rows = active_non_fav_rows[:overflow_count]
+
+            # 削除対象を統合（重複排除）
+            targets_map = {}
+            for row in expired_rows + overflow_rows:
+                targets_map[row["history_id"]] = row
+
+            if not targets_map:
+                return {"deleted_records": 0, "deleted_files": 0}
+
+            # お気に入りで使われている画像パス一覧を取得（万が一の共有パス誤削除を防止）
+            cursor.execute(
+                """
+                SELECT original_image_path, colored_image_path, transparent_image_path
+                FROM histories
+                WHERE save_flag = TRUE OR save_flag = 1
+                """
+            )
+            protected_paths = set()
+            for fav in cursor.fetchall():
+                protected_paths.update(
+                    filter(
+                        None,
+                        [
+                            fav.get("original_image_path"),
+                            fav.get("colored_image_path"),
+                            fav.get("transparent_image_path"),
+                        ],
+                    )
+                )
+
+            # 画像ファイル削除 ＆ DBレコード削除
+            target_ids = []
+            for history_id, row in targets_map.items():
+                for col in ("original_image_path", "colored_image_path", "transparent_image_path"):
+                    file_path = row.get(col)
+                    if file_path and file_path not in protected_paths:
+                        if _delete_kcs_file(file_path):
+                            deleted_files += 1
+                target_ids.append(history_id)
+
+            placeholders = ", ".join(["%s"] * len(target_ids))
+            cursor.execute(
+                f"DELETE FROM histories WHERE history_id IN ({placeholders}) AND (save_flag = FALSE OR save_flag = 0 OR save_flag IS NULL)",
+                tuple(target_ids),
+            )
+            deleted_records = cursor.rowcount
+
+        conn.commit()
+        if deleted_records > 0:
+            print(
+                f"[INFO] ストレージクレンジング完了: 履歴 {deleted_records}件 / 画像ファイル {deleted_files}枚を削除しました。"
+            )
+        return {"deleted_records": deleted_records, "deleted_files": deleted_files}
+
+    except Exception as e:
+        conn.rollback()
+        print(f"[WARNING] ストレージクレンジング中にエラーが発生しました: {e}")
+        return {"deleted_records": 0, "deleted_files": 0}
+    finally:
+        conn.close()
