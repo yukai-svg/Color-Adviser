@@ -1086,3 +1086,17 @@ background: #cecece;
     transform: translateY(0);
 }
 
+/* P型出力がONのときの着色後画像・パレット表示 */
+body.p-type-mode .after-image img,
+body.p-type-mode .selected-palette .color-box,
+body.p-type-mode .palette-btn .color-box {
+    filter: url(#protanopia-filter);
+}
+
+/* D型出力がONのときの着色後画像・パレット表示 */
+body.d-type-mode .after-image img,
+body.d-type-mode .selected-palette .color-box,
+body.d-type-mode .palette-btn .color-box {
+    filter: url(#deuteranopia-filter);
+}
+

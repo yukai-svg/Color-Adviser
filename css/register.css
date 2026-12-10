@@ -142,6 +142,7 @@ nav {
     font-size: 1.2rem;
     font-weight: bold;
 }
+.register-card input[type="text"],
 .register-card input[type="email"],
 .register-card input[type="password"] {
     width: 100%;

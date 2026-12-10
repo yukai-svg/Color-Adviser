@@ -23,7 +23,8 @@ async function initHistoryListPage() {
         isSavedOnlyMode = savedOnly;
 
         try {
-            const res = await fetch(`${API_BASE}/api/histories?user_id=1&saved_only=${savedOnly}`);
+            const userId = getCurrentUserId();
+            const res = await fetch(`${API_BASE}/api/histories?user_id=${userId}&saved_only=${savedOnly}`);
             if (!res.ok) throw new Error("履歴一覧の取得に失敗");
             const data = await res.json();
             const histories = data.histories || [];
@@ -150,10 +151,11 @@ async function initHistoryDetailPage() {
 
     const params = new URLSearchParams(window.location.search);
     const historyId = params.get("id");
-
+    
+    const userId = getCurrentUserId();
     const url = historyId
-        ? `${API_BASE}/api/histories/${historyId}`
-        : `${API_BASE}/api/histories?user_id=1`;
+    ? `${API_BASE}/api/histories/${historyId}`
+    : `${API_BASE}/api/histories?user_id=${userId}`;
 
     try {
         const res = await fetch(url);

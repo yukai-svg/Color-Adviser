@@ -393,6 +393,7 @@ if (generateBtnEl) {
             formData.append("image", selectedFile);
             formData.append("colors", JSON.stringify(colorsToSend));
             formData.append("theme", themeText);
+            formData.append("user_id", String(getCurrentUserId()));
 
             const response = await fetch(`${API_BASE_URL}/api/colorize`, {
                 method: "POST",
@@ -461,6 +462,50 @@ const explanationEl = document.getElementById("aiExplanation");
 
 if (explanationEl) {
     explanationEl.textContent = data.explanation;
+}
+
+// 結果画面に色覚サポート切り替えバーを表示（未生成時のみ作成）
+let cvdBar = document.getElementById("resultCvdToggleBar");
+if (!cvdBar && explanationEl) {
+    cvdBar = document.createElement("div");
+    cvdBar.id = "resultCvdToggleBar";
+    cvdBar.style.cssText = "display:flex; gap:8px; justify-content:center; margin:14px 0;";
+    cvdBar.innerHTML = `
+        <button type="button" data-cvd="normal" style="padding:6px 14px; border-radius:20px; border:1px solid #ccc; cursor:pointer;">通常表示</button>
+        <button type="button" data-cvd="p" style="padding:6px 14px; border-radius:20px; border:1px solid #ccc; cursor:pointer;">P型出力</button>
+        <button type="button" data-cvd="d" style="padding:6px 14px; border-radius:20px; border:1px solid #ccc; cursor:pointer;">D型出力</button>
+    `;
+    explanationEl.insertAdjacentElement("beforebegin", cvdBar);
+
+    cvdBar.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const mode = btn.dataset.cvd;
+            document.body.classList.toggle("p-type-mode", mode === "p");
+            document.body.classList.toggle("d-type-mode", mode === "d");
+
+            // 1. 親要素（html や main, section 等）にかかっているフィルターをすべて解除
+            document.querySelectorAll("*").forEach((node) => {
+                const currentFilter = getComputedStyle(node).filter;
+                if (currentFilter && currentFilter !== "none") {
+                    node.style.setProperty("filter", "none", "important");
+                }
+            });
+
+            // 2. 選択されたモードに応じて画像とパレット色枠だけにフィルターを適用
+            const targets = document.querySelectorAll(
+                ".after-image img, .selected-palette .color-box, .palette-btn .color-box"
+            );
+            targets.forEach((el) => {
+                if (mode === "p") {
+                    el.style.setProperty("filter", "url(#protanopia-filter)", "important");
+                } else if (mode === "d") {
+                    el.style.setProperty("filter", "url(#deuteranopia-filter)", "important");
+                } else {
+                    el.style.setProperty("filter", "none", "important");
+                }
+            });
+        });
+    });
 }
 
 /* ローディング用灰色ボックスを消す */
