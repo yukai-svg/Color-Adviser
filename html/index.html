@@ -7,6 +7,28 @@
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+    
+<svg style="display:none;" aria-hidden="true">
+  <defs>
+    <!-- P型（1型2色覚）シミュレーション -->
+    <filter id="protanopia-filter">
+      <feColorMatrix type="matrix" values="
+        0.567, 0.433, 0.000, 0, 0
+        0.558, 0.442, 0.000, 0, 0
+        0.000, 0.242, 0.758, 0, 0
+        0.000, 0.000, 0.000, 1, 0" />
+    </filter>
+    <!-- D型（2型2色覚）シミュレーション -->
+    <filter id="deuteranopia-filter">
+      <feColorMatrix type="matrix" values="
+        0.625, 0.375, 0.000, 0, 0
+        0.700, 0.300, 0.000, 0, 0
+        0.000, 0.300, 0.700, 0, 0
+        0.000, 0.000, 0.000, 1, 0" />
+    </filter>
+  </defs>
+</svg>
+
 <header class="header">
     <div class="logo">
         <span class="bar"></span>
@@ -402,8 +424,8 @@
 
 <button class="top-btn"id="topBtn">↑</button>
 
+<script src="/js/auth.js"></script>
 <script src="/js/fontsize.js"></script>
 <script src="/js/main.js"></script>
-<script src="/js/auth.js"></script>
 </body>
 </html>
