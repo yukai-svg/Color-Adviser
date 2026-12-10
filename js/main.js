@@ -419,10 +419,10 @@ const afterBox =
     );
 
 if (beforeBox) {
-
     beforeBox.innerHTML = `
 <img
     src="${beforeImageDataUrl}"
+    crossorigin="anonymous"
     alt="着色前"
     style="
         width:100%;
@@ -430,14 +430,13 @@ if (beforeBox) {
         object-fit:contain;
     ">
 `;
-
 }
 
 if (afterBox) {
-
     afterBox.innerHTML = `
 <img
     src="${data.colored_image}"
+    crossorigin="anonymous"
     alt="着色後"
     style="
         width:100%;
@@ -445,7 +444,6 @@ if (afterBox) {
         object-fit:contain;
     ">
 `;
-
 }
             // 使用パレットの表示（1色のみの場合は1枠だけ色を表示し、残りは隠す）
             const usedBoxes = coloredResultContentEl.querySelectorAll(".selected-palette .color-box");
@@ -753,4 +751,295 @@ document.addEventListener("click", async (e) => {
         console.error("HEXコードのコピーに失敗しました:", err);
     }
 });
+
+// --------------------------------------------------
+// 9. ホバー時の元カラーコード表示 ＆ 画像スポイト機能（色覚サポート支援）
+// --------------------------------------------------
+
+// RGB値から人間にも分かりやすい大まかな色名を返すヘルパー（P型・D型支援用）
+function getApproximateColorName(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const diff = max - min;
+
+    if (max < 45) return "黒系";
+    if (min > 215 && diff < 25) return "白系";
+    if (diff < 25) return "グレー系";
+
+    let hue = 0;
+    if (max === r) {
+        hue = ((g - b) / diff) % 6;
+    } else if (max === g) {
+        hue = (b - r) / diff + 2;
+    } else {
+        hue = (r - g) / diff + 4;
+    }
+    hue = Math.round(hue * 60);
+    if (hue < 0) hue += 360;
+
+    if (hue < 15 || hue >= 345) return "赤系";
+    if (hue < 42) return "オレンジ系";
+    if (hue < 70) return "黄系";
+    if (hue < 160) return "緑系";
+    if (hue < 200) return "水色系";
+    if (hue < 255) return "青系";
+    if (hue < 290) return "紫系";
+    return "ピンク・マゼンタ系";
+}
+
+function rgbToHexAndLabel(r, g, b) {
+    const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0").toUpperCase();
+    const hex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    const name = getApproximateColorName(r, g, b);
+    return { hex, name };
+}
+
+// カーソル追従ツールチップ生成
+const colorHoverTooltip = document.createElement("div");
+colorHoverTooltip.id = "colorHoverTooltip";
+colorHoverTooltip.style.cssText = `
+    position: fixed;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(20, 20, 20, 0.92);
+    color: #fff;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    pointer-events: none;
+    z-index: 99999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+`;
+document.body.appendChild(colorHoverTooltip);
+
+function showColorTooltip(x, y, hex, name) {
+    // ツールチップ内の見本色だけはフィルターの影響を受けないよう元色を表示
+    colorHoverTooltip.innerHTML = `
+        <span style="display:inline-block; width:14px; height:14px; border-radius:3px; border:1px solid #fff; background:${hex}; filter:none !important;"></span>
+        <span>${hex}（${name}）</span>
+    `;
+    colorHoverTooltip.style.left = `${x + 14}px`;
+    colorHoverTooltip.style.top = `${y + 14}px`;
+    colorHoverTooltip.style.display = "flex";
+}
+
+function hideColorTooltip() {
+    colorHoverTooltip.style.display = "none";
+}
+
+// 画像から元ピクセル色を読み取るオフスクリーンCanvasキャッシュ
+const imageCanvasCache = new WeakMap();
+
+function getPixelColorFromImg(imgEl, clientX, clientY) {
+    if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return null;
+
+    const rect = imgEl.getBoundingClientRect();
+    // object-fit: contain の余白を考慮して実描画領域を計算
+    const imgRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+    const boxRatio = rect.width / rect.height;
+
+    let renderWidth = rect.width;
+    let renderHeight = rect.height;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (imgRatio > boxRatio) {
+        renderHeight = rect.width / imgRatio;
+        offsetY = (rect.height - renderHeight) / 2;
+    } else {
+        renderWidth = rect.height * imgRatio;
+        offsetX = (rect.width - renderWidth) / 2;
+    }
+
+    const relX = clientX - rect.left - offsetX;
+    const relY = clientY - rect.top - offsetY;
+
+    if (relX < 0 || relY < 0 || relX > renderWidth || relY > renderHeight) {
+        return null;
+    }
+
+    const px = Math.floor((relX / renderWidth) * imgEl.naturalWidth);
+    const py = Math.floor((relY / renderHeight) * imgEl.naturalHeight);
+
+    let cache = imageCanvasCache.get(imgEl);
+    if (!cache || cache.src !== imgEl.src) {
+        const canvas = document.createElement("canvas");
+        canvas.width = imgEl.naturalWidth;
+        canvas.height = imgEl.naturalHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        try {
+            ctx.drawImage(imgEl, 0, 0);
+            cache = { src: imgEl.src, ctx };
+            imageCanvasCache.set(imgEl, cache);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    try {
+        const pixel = cache.ctx.getImageData(px, py, 1, 1).data;
+        if (pixel[3] === 0) return null; // 透明部分
+        return rgbToHexAndLabel(pixel[0], pixel[1], pixel[2]);
+    } catch (err) {
+        return null;
+    }
+}
+
+// スポイトモード状態管理
+let isEyedropperActive = false;
+
+// メインカラー欄の横に「🖌️ スポイト」ボタンを自動追加
+if (clearColorBtnEl && clearColorBtnEl.parentElement) {
+    const eyedropperBtn = document.createElement("button");
+    eyedropperBtn.type = "button";
+    eyedropperBtn.id = "eyedropperBtn";
+    eyedropperBtn.textContent = "🖌️ スポイト";
+    eyedropperBtn.title = "画像やパレットをクリックして元の色を取得";
+    eyedropperBtn.style.cssText = `
+        margin-left: 6px;
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid #888;
+        background: #fff;
+        cursor: pointer;
+        font-weight: bold;
+    `;
+    clearColorBtnEl.insertAdjacentElement("afterend", eyedropperBtn);
+
+    eyedropperBtn.addEventListener("click", () => {
+        isEyedropperActive = !isEyedropperActive;
+        eyedropperBtn.style.background = isEyedropperActive ? "#4F46E5" : "#fff";
+        eyedropperBtn.style.color = isEyedropperActive ? "#fff" : "#000";
+        eyedropperBtn.textContent = isEyedropperActive ? "🖌️ スポイト中（画像をクリック）" : "🖌️ スポイト";
+        document.body.style.cursor = isEyedropperActive ? "crosshair" : "";
+    });
+}
+
+// マウス移動時：パレット色枠・画像上の元カラーコード＆色名をツールチップ表示
+// マウス移動時：パレット色枠・画像上の元カラーコード＆色名をツールチップ表示
+document.addEventListener("mousemove", (e) => {
+    // 1. パレットの色枠にホバーした場合
+    const colorBox = e.target.closest(".color-box, .palette-color, .swatch");
+    if (colorBox) {
+        // ブラウザ標準の白いツールチップ（title属性）と被らないよう data-color に移して消す
+        if (colorBox.hasAttribute("title")) {
+            if (!colorBox.dataset.color) {
+                colorBox.dataset.color = colorBox.getAttribute("title");
+            }
+            colorBox.removeAttribute("title");
+        }
+        // 親ボタン側にも title がついている場合は一緒に消す
+        const parentBtn = colorBox.closest("button");
+        if (parentBtn && parentBtn.hasAttribute("title")) {
+            if (!colorBox.dataset.color) {
+                colorBox.dataset.color = parentBtn.getAttribute("title");
+            }
+            parentBtn.removeAttribute("title");
+        }
+
+        const raw =
+            colorBox.dataset.color ||
+            colorBox.style.backgroundColor;
+        const hex = normalizeToHex(raw);
+        if (hex && hex.startsWith("#") && hex.length === 7) {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            showColorTooltip(e.clientX, e.clientY, hex, getApproximateColorName(r, g, b));
+            return;
+        }
+    }
+
+    // 2. 着色後画像・アップロード画像にホバーした場合
+    const targetImg = e.target.closest(".after-image img, .before-image img, .uploaded-image");
+    if (targetImg) {
+        const colorInfo = getPixelColorFromImg(targetImg, e.clientX, e.clientY);
+        if (colorInfo) {
+            showColorTooltip(e.clientX, e.clientY, colorInfo.hex, colorInfo.name);
+            return;
+        }
+    }
+
+    hideColorTooltip();
+});
+
+// スポイトモード中にクリックした場所の元色をメインカラーへ反映
+document.addEventListener("click", (e) => {
+    if (!isEyedropperActive) return;
+    if (e.target.id === "eyedropperBtn") return;
+
+    let pickedHex = null;
+
+    const targetImg = e.target.closest(".after-image img, .before-image img, .uploaded-image");
+    if (targetImg) {
+        const info = getPixelColorFromImg(targetImg, e.clientX, e.clientY);
+        if (info) pickedHex = info.hex;
+    }
+
+    const colorBox = e.target.closest(".color-box, .palette-color, .swatch");
+    if (!pickedHex && colorBox) {
+        const raw = colorBox.dataset.color || colorBox.getAttribute("title") || colorBox.style.backgroundColor;
+        const hex = normalizeToHex(raw);
+        if (hex && hex.startsWith("#")) pickedHex = hex;
+    }
+
+    if (pickedHex) {
+        e.preventDefault();
+        e.stopPropagation();
+        updateSelectedColor(pickedHex);
+        if (mainColorInputEl) mainColorInputEl.value = pickedHex;
+
+        navigator.clipboard?.writeText(pickedHex).catch(() => {});
+        showCopyToast(`🖌️ ${pickedHex} を設定＆コピーしました（ペイントソフトに貼付可）`);
+
+        // スポイトモード自動終了
+        isEyedropperActive = false;
+        const btn = document.getElementById("eyedropperBtn");
+        if (btn) {
+            btn.style.background = "#fff";
+            btn.style.color = "#000";
+            btn.textContent = "🖌️ スポイト";
+        }
+        document.body.style.cursor = "";
+    }
+}, true);
+
+
+// 結果画面の使用パレットから「ペイントソフト用カラーチップ画像」をPNG出力する
+function downloadPalettePng(colors) {
+    if (!colors || colors.length === 0) return;
+    const canvas = document.createElement("canvas");
+    const chipW = 140;
+    const chipH = 110;
+    canvas.width = chipW * colors.length;
+    canvas.height = chipH;
+    const ctx = canvas.getContext("2d");
+
+    colors.forEach((hex, i) => {
+        const x = i * chipW;
+        // 色見本エリア（フィルターなしの元色）
+        ctx.fillStyle = hex;
+        ctx.fillRect(x, 0, chipW, 72);
+
+        // 下部にHEXコードと色名ラベルを描画
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(x, 72, chipW, 38);
+        ctx.fillStyle = "#111111";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        const label = `${hex} (${getApproximateColorName(r, g, b)})`;
+        ctx.fillText(label, x + chipW / 2, 95);
+    });
+
+    const link = document.createElement("a");
+    link.download = "color_palette_guide.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+}
 
