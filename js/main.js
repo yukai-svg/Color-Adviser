@@ -402,8 +402,10 @@ if (generateBtnEl) {
             });
 
             if (!response.ok) {
-                const errData = await response.json();
-                throw new Error(errData.detail || "彩色処理に失敗しました");
+                const errData = await response.json().catch(() => ({}));
+                const message = errData.detail || "画像の処理中にエラーが発生しました。";
+                showLineArtWarning(`⚠️ ${message}`);
+                return;
             }
 
       const data = await response.json();
@@ -1043,3 +1045,273 @@ function downloadPalettePng(colors) {
     link.click();
 }
 
+// --------------------------------------------------
+// 10. 着色済み画像のアップロード検知＆警告コメント表示
+// --------------------------------------------------
+
+// 警告メッセージ表示エリアを生成（アップロードinputの直後に自動挿入）
+// --------------------------------------------------
+// 10. 着色済み画像のアップロード検知＆警告コメント表示（「色を塗る」ボタンの隣に表示）
+// --------------------------------------------------
+
+const lineArtWarningBox = document.createElement("span");
+lineArtWarningBox.id = "lineArtWarningBox";
+lineArtWarningBox.style.cssText = `
+    display: none;
+    margin-left: 12px;
+    padding: 8px 12px;
+    background: #FEF2F2;
+    border: 1px solid #F87171;
+    border-left: 4px solid #DC2626;
+    color: #991B1B;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: bold;
+    text-align: left;
+    vertical-align: middle;
+    max-width: 380px;
+`;
+
+// 「色を塗る」ボタンを探して、そのすぐ右隣に配置する
+const colorizeBtnEl = Array.from(document.querySelectorAll("button")).find((btn) =>
+    (btn.textContent || "").includes("色を塗る")
+);
+
+if (colorizeBtnEl && colorizeBtnEl.parentElement) {
+    // ボタンとメッセージを横並びにするためのラッパーを作成
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = `
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    `;
+    colorizeBtnEl.parentElement.insertBefore(wrapper, colorizeBtnEl);
+    wrapper.appendChild(colorizeBtnEl);
+    wrapper.appendChild(lineArtWarningBox);
+} else {
+    // 万が一ボタンが見つからない場合のフォールバック
+    const fileInputElFallback = document.querySelector('input[type="file"]');
+    if (fileInputElFallback && fileInputElFallback.parentElement) {
+        fileInputElFallback.parentElement.insertAdjacentElement("afterend", lineArtWarningBox);
+    }
+}
+
+function showLineArtWarning(message) {
+    lineArtWarningBox.innerHTML = message;
+    lineArtWarningBox.style.display = "inline-block";
+}
+
+function hideLineArtWarning() {
+    lineArtWarningBox.style.display = "none";
+    lineArtWarningBox.innerHTML = "";
+}
+
+// 画像ファイルが白黒線画（無彩色中心）かどうかを判定する関数
+function checkIsMonochromeLineArt(file, maxColorRatio = 0.02) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+
+        img.onload = () => {
+            const canvas = document.createElement("canvas");
+            // 高速判定のため最大500pxに縮小してスキャン
+            const scale = Math.min(1, 500 / Math.max(img.width, img.height));
+            canvas.width = Math.max(1, Math.floor(img.width * scale));
+            canvas.height = Math.max(1, Math.floor(img.height * scale));
+
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let opaqueCount = 0;
+            let coloredCount = 0;
+
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const a = data[i + 3];
+
+                if (a <= 128) continue; // 透明ピクセルは除外
+                opaqueCount++;
+
+                const diff = Math.max(r, g, b) - Math.min(r, g, b);
+                if (diff > 25) {
+                    coloredCount++;
+                }
+            }
+
+            if (opaqueCount === 0) {
+                resolve({ ok: false, reason: "empty" });
+                return;
+            }
+
+            const ratio = coloredCount / opaqueCount;
+            resolve({
+                ok: ratio <= maxColorRatio,
+                reason: ratio <= maxColorRatio ? "ok" : "colored",
+                ratio
+            });
+        };
+
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve({ ok: true });
+        };
+
+        img.src = url;
+    });
+}
+
+const fileInputEl = document.querySelector('input[type="file"]');
+
+// ファイル選択時に即座にチェックしてコメントを表示
+if (fileInputEl) {
+    fileInputEl.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            hideLineArtWarning();
+            return;
+        }
+
+        const result = await checkIsMonochromeLineArt(file);
+        if (!result.ok) {
+            // 入力をリセットして誤送信を防ぐ
+            fileInputEl.value = "";
+            if (typeof selectedImageDataUrl !== "undefined") {
+                selectedImageDataUrl = null;
+            }
+
+            const msg =
+                result.reason === "empty"
+                    ? "⚠️ 画像が空（すべて透明）のため読み込めません。線画画像を選択してください。"
+                    : "⚠️ すでに色が塗られている画像は彩色できません。<br><span style='font-weight:normal; font-size:13px;'>白と黒の線画（塗り絵用の元画像）を選択してください。</span>";
+
+            showLineArtWarning(msg);
+            showCopyToast("⚠️ 着色済みの画像はアップロードできません");
+            e.stopImmediatePropagation();
+        } else {
+            hideLineArtWarning();
+        }
+    }, true); // キャプチャフェーズで既存のchange処理より先に判定
+}
+
+
+// --------------------------------------------------
+// 11. 「色を塗る」ボタン押下時の強制ブロック＆AI彩色中断ガード
+// --------------------------------------------------
+
+// 現在画面にセットされている画像要素やDataURLから無彩色（線画）か再検証する関数
+function validateCurrentImageBeforeColorize(maxColorRatio = 0.02) {
+    return new Promise((resolve) => {
+        // 画面上のアップロード済み画像要素、または保持しているDataURLを取得
+        const previewImg = document.querySelector(
+            ".before-image img, .uploaded-image, #previewImage, .drop-zone img"
+        );
+        const src =
+            (previewImg && previewImg.src) ||
+            (typeof selectedImageDataUrl !== "undefined" ? selectedImageDataUrl : null);
+
+        // 画像がまだセットされていない場合は既存チェックに任せる
+        if (!src) {
+            resolve({ ok: true });
+            return;
+        }
+
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+            try {
+                const canvas = document.createElement("canvas");
+                const scale = Math.min(1, 500 / Math.max(img.width, img.height));
+                canvas.width = Math.max(1, Math.floor(img.width * scale));
+                canvas.height = Math.max(1, Math.floor(img.height * scale));
+
+                const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                let opaqueCount = 0;
+                let coloredCount = 0;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const a = data[i + 3];
+                    if (a <= 128) continue;
+                    opaqueCount++;
+
+                    const diff =
+                        Math.max(data[i], data[i + 1], data[i + 2]) -
+                        Math.min(data[i], data[i + 1], data[i + 2]);
+                    if (diff > 25) {
+                        coloredCount++;
+                    }
+                }
+
+                if (opaqueCount === 0) {
+                    resolve({ ok: false, reason: "empty" });
+                    return;
+                }
+
+                const ratio = coloredCount / opaqueCount;
+                resolve({
+                    ok: ratio <= maxColorRatio,
+                    reason: ratio <= maxColorRatio ? "ok" : "colored"
+                });
+            } catch (err) {
+                // ピクセル読み取り不可時はバックエンド側の検証に任せる
+                resolve({ ok: true });
+            }
+        };
+        img.onerror = () => resolve({ ok: true });
+        img.src = src;
+    });
+}
+
+// 「色を塗る」ボタンを探して、クリックされた瞬間に最優先でチェック＆強制中断する
+document.addEventListener(
+    "click",
+    async (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+
+        // ボタンの文字が「色を塗る」を含む場合のみ対象にする
+        const label = (btn.textContent || "").trim();
+        if (!label.includes("色を塗る")) return;
+
+        // すでに検証通過済みの再クリックならそのまま通す
+        if (btn.dataset.lineArtVerified === "true") {
+            btn.dataset.lineArtVerified = "false";
+            return;
+        }
+
+        // 一旦元の「色を塗る」処理を強制ストップ！
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const result = await validateCurrentImageBeforeColorize();
+        if (!result.ok) {
+            const msg =
+                result.reason === "empty"
+                    ? "⚠️ AI彩色を中断しました：画像が空（すべて透明）です。白黒の線画を選択してください。"
+                    : "⚠️ AI彩色を中断しました：すでに色が塗られている画像は彩色できません。<br><span style='font-weight:normal; font-size:13px;'>白と黒の線画（塗り絵用の元画像）をアップロードしてから「色を塗る」を押してください。</span>";
+
+            showLineArtWarning(msg);
+            if (typeof showCopyToast === "function") {
+                showCopyToast("⚠️ 着色済み画像のためAI彩色を中断しました");
+            }
+            // 警告メッセージが見える位置までスクロール
+            lineArtWarningBox.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+
+        // 白黒線画であることが確認できたら、警告を消して本来の「色を塗る」処理を実行
+        hideLineArtWarning();
+        btn.dataset.lineArtVerified = "true";
+        btn.click();
+    },
+    true // キャプチャフェーズで既存のクリックイベントより先に割り込む
+);

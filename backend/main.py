@@ -1,11 +1,14 @@
 import asyncio
 import io
 import json
+import numpy as np
 from typing import Optional
 from PIL import Image
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+
+app = FastAPI()
 
 from ai_client import (
     AIClientError,
@@ -79,6 +82,28 @@ async def create_palette(
     }
 
 
+def validate_line_art(img: Image.Image, max_color_ratio: float = 0.02):
+    rgba = img.convert("RGBA")
+    arr = np.array(rgba, dtype=np.int16)
+    r, g, b, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
+
+    opaque_mask = a > 128
+    total_opaque = int(np.sum(opaque_mask))
+    if total_opaque == 0:
+        raise HTTPException(status_code=400, detail="画像が空（すべて透明）です。線画をアップロードしてください。")
+
+    max_rgb = np.maximum(np.maximum(r, g), b)
+    min_rgb = np.minimum(np.minimum(r, g), b)
+    diff = max_rgb - min_rgb
+
+    colored_pixels = int(np.sum((diff > 25) & opaque_mask))
+    if (colored_pixels / total_opaque) > max_color_ratio:
+        raise HTTPException(
+            status_code=400,
+            detail="すでに色が塗られている画像は彩色できません。白と黒の線画画像をアップロードしてください。"
+        )
+
+
 @app.post("/api/colorize")
 async def colorize_image(
     request: Request,
@@ -100,6 +125,13 @@ async def colorize_image(
     try:
         image_bytes = await image.read()
         raw_img = Image.open(io.BytesIO(image_bytes))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"画像データの読み込みに失敗しました: {str(e)}")
+
+    # ★ ここで白黒線画かどうか検証（着色済みならエラーメッセージ付きで即ブロック）
+    validate_line_art(raw_img)
+
+    try:
         base_img, has_transparency = prepare_image(image_bytes)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"画像データの処理に失敗しました: {str(e)}")
