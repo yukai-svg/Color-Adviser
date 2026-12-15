@@ -7,6 +7,8 @@ from PIL import Image
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+from fastapi.responses import RedirectResponse
 
 app = FastAPI()
 
@@ -49,8 +51,8 @@ app.mount("/kcs", StaticFiles(directory=str(STORAGE_DIR)), name="kcs")
 
 
 @app.get("/")
-def health_check():
-    return {"status": "ok", "message": "Color Adviser API is running"}
+def root():
+    return RedirectResponse(url="/html/login.html")
 
 
 @app.post("/api/palette")
@@ -338,3 +340,8 @@ async def api_update_user_profile(
         result["password_updated"] = True
 
     return {"status": "ok", **result}
+
+
+# プロジェクトルート（html/, css/, js/, static/ など）を配信（必ずすべてのAPIルートの最後に配置）
+BASE_DIR = Path(__file__).resolve().parent.parent
+app.mount("/", StaticFiles(directory=str(BASE_DIR), html=True), name="frontend")
