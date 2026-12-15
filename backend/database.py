@@ -9,6 +9,7 @@ from PIL import Image
 import hashlib
 import hmac
 import secrets
+import ssl
 
 
 load_dotenv()
@@ -19,15 +20,24 @@ STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_db_connection():
+    host = os.getenv("DB_HOST", "localhost")
+    port = int(os.getenv("DB_PORT", 3306))
+    
+    # ローカル環境以外（TiDB Cloudなど）の場合はSSLを有効化
+    ssl_config = None
+    if host not in ("localhost", "127.0.0.1"):
+        ssl_config = {"ssl": ssl.create_default_context()}
+
     return pymysql.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=int(os.getenv("DB_PORT", 3306)),
+        host=host,
+        port=port,
         user=os.getenv("DB_USER", "root"),
         password=os.getenv("DB_PASSWORD", ""),
         database=os.getenv("DB_NAME", "color_adviser"),
         charset="utf8mb4",
         cursorclass=DictCursor,
         autocommit=False,
+        ssl=ssl_config,
     )
 
 
