@@ -1,5 +1,5 @@
-const isLocalLiveServer = ["5500", "5501", "3000"].includes(window.location.port);
-const API_BASE = isLocalLiveServer ? "http://127.0.0.1:8000" : "";
+// main.js の1〜2行目をこの1行だけにする（isLocalLiveServer を使わない書き方）
+const API_BASE_URL = ["5500", "5501", "3000"].includes(window.location.port) ? "http://127.0.0.1:8000" : "";
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return "";
