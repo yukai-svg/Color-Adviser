@@ -1,4 +1,5 @@
-const API_BASE = window.location.port === "8000" ? "" : "http://127.0.0.1:8000";
+const isLocalLiveServer = ["5500", "5501", "3000"].includes(window.location.port);
+const AUTH_API_BASE = isLocalLiveServer ? "http://127.0.0.1:8000" : "";
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return "";
