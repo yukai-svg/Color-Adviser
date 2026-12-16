@@ -1,5 +1,5 @@
 const isLocalLiveServer = ["5500", "5501", "3000"].includes(window.location.port);
-const AUTH_API_BASE = isLocalLiveServer ? "http://127.0.0.1:8000" : "";
+const AUTH_API_BASE = window.location.origin;
 
 // 画面要素の取得
 const uploadBoxEl = document.querySelector(".upload-box");

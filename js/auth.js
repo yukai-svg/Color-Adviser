@@ -1,5 +1,5 @@
 const isLocalLiveServer = ["5500", "5501", "3000"].includes(window.location.port);
-const AUTH_API_BASE = isLocalLiveServer ? "http://127.0.0.1:8000" : "";
+const AUTH_API_BASE = window.location.origin;
 
 const FONT_SIZE_MAP = {
     0: "14px",
