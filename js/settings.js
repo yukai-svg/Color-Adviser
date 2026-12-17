@@ -290,3 +290,70 @@ document.addEventListener("DOMContentLoaded", () => {
         if (termsModal && e.target === termsModal) termsModal.style.display = "none";
     });
 });
+
+// ===== パスワード変更モーダルの処理 =====
+document.addEventListener("DOMContentLoaded", () => {
+    const passwordModal = document.getElementById("passwordModal");
+    const openModalBtn = document.getElementById("openModal");
+    const cancelBtn = document.getElementById("passwordCancel");
+    const savePasswordBtn = document.getElementById("passwordSaveBtn");
+    const newPasswordInput = document.getElementById("newPasswordInput");
+    const confirmPasswordInput = document.getElementById("confirmPasswordInput");
+
+    if (!passwordModal || !savePasswordBtn) return;
+
+    // モーダルを開く（入力欄をクリア）
+    openModalBtn?.addEventListener("click", () => {
+        if (newPasswordInput) newPasswordInput.value = "";
+        if (confirmPasswordInput) confirmPasswordInput.value = "";
+        passwordModal.style.display = "flex";
+    });
+
+    // キャンセルで閉じる
+    cancelBtn?.addEventListener("click", () => {
+        passwordModal.style.display = "none";
+    });
+
+    // 「変更」ボタンでAPI送信
+    savePasswordBtn.addEventListener("click", async () => {
+        const newPassword = newPasswordInput?.value || "";
+        const confirmPassword = confirmPasswordInput?.value || "";
+
+        if (newPassword.length < 4) {
+            alert("パスワードは4文字以上で入力してください。");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            alert("確認用パスワードが一致しません。");
+            return;
+        }
+
+        const userId = getCurrentUserId();
+        const formData = new FormData();
+        formData.append("new_password", newPassword);
+
+        savePasswordBtn.disabled = true;
+        try {
+            const res = await fetch(`${AUTH_API_BASE}/api/users/${userId}/profile`, {
+                method: "PATCH",
+                body: formData,
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                alert(data.detail || "パスワードの変更に失敗しました。");
+                return;
+            }
+
+            alert("パスワードを変更しました！");
+            passwordModal.style.display = "none";
+            if (newPasswordInput) newPasswordInput.value = "";
+            if (confirmPasswordInput) confirmPasswordInput.value = "";
+        } catch (err) {
+            console.error(err);
+            alert("通信エラーが発生しました。");
+        } finally {
+            savePasswordBtn.disabled = false;
+        }
+    });
+});
