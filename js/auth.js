@@ -1,4 +1,3 @@
-// main.js の1〜2行目をこの1行だけにする（isLocalLiveServer を使わない書き方）
 const AUTH_API_BASE = ["5500", "5501", "3000"].includes(window.location.port) ? "http://127.0.0.1:8000" : "";
 
 const FONT_SIZE_MAP = {
@@ -50,6 +49,57 @@ function ensureColorBlindFilters() {
         </defs>
     `;
     document.body.appendChild(svg);
+}
+
+// 全画面共通でヘッダーのアカウントバッジ用CSSを自動適用する
+function ensureUserBadgeStyles() {
+    if (document.getElementById("header-user-badge-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "header-user-badge-styles";
+    style.textContent = `
+        header nav {
+            display: flex;
+            align-items: center;
+        }
+        .user-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 14px 5px 6px;
+            margin-right: 12px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.08);
+            color: #222;
+            font-size: 0.85rem;
+            font-weight: bold;
+            line-height: 1;
+        }
+        .user-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #154f9b;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .user-name {
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .dark-mode .user-badge {
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+        }
+    `;
+    document.head.appendChild(style);
 }
 
 function applyUserUiSettings(uiSettings) {
@@ -109,10 +159,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const nav = document.querySelector("header nav");
-if (user) {
+
+    if (user) {
         applyUserUiSettings(user.ui_settings);
 
-        if (nav) { // ← この行が抜けていました！
+        if (nav) {
+            ensureUserBadgeStyles();
+
             // ヘッダーにユーザー名を表示（アバター＋バッジ形式）
             if (!document.getElementById("headerUserBadge")) {
                 const badge = document.createElement("div");
