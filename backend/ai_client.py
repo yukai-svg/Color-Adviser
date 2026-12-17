@@ -266,19 +266,19 @@ def _colorize_with_diffusers(
         raise AIClientError("ユーザーによって処理がキャンセルされました。")
 
 orig_size = image.size
-    w, h = orig_size
-    scale = 512.0 / max(w, h)
-    gen_w = max(256, int((w * scale) // 8) * 8)
-    gen_h = max(256, int((h * scale) // 8) * 8)
+w, h = orig_size
+scale = 512.0 / max(w, h)
+gen_w = max(256, int((w * scale) // 8) * 8)
+gen_h = max(256, int((h * scale) // 8) * 8)
 
-    control_image = _prepare_controlnet_lineart(image, (gen_w, gen_h))
+control_image = _prepare_controlnet_lineart(image, (gen_w, gen_h))
 
-    import random
-    import torch
-    seed = random.randint(0, 2**32 - 1)
-    generator = torch.Generator(device="cpu").manual_seed(seed)
+import random
+import torch
+seed = random.randint(0, 2**32 - 1)
+generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    steps = 25 if torch.cuda.is_available() else 12
+steps = 25 if torch.cuda.is_available() else 12
 
     # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
     def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
