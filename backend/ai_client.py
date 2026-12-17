@@ -267,7 +267,7 @@ def _colorize_with_diffusers(
 
     orig_size = image.size
     w, h = orig_size
-    scale = 512.0 / max(w, h)
+    scale = 384.0 / max(w, h)
     gen_w = max(256, int((w * scale) // 8) * 8)
     gen_h = max(256, int((h * scale) // 8) * 8)
 
@@ -278,7 +278,7 @@ def _colorize_with_diffusers(
     seed = random.randint(0, 2**32 - 1)
     generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    steps = 25 if torch.cuda.is_available() else 16
+    steps = 25 if torch.cuda.is_available() else 10
 
     # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
     def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
