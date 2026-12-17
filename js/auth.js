@@ -109,11 +109,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const nav = document.querySelector("header nav");
-
-    if (user) {
+if (user) {
         applyUserUiSettings(user.ui_settings);
 
-        // ヘッダーにユーザー名を表示（アバター＋バッジ形式）
+        if (nav) { // ← この行が抜けていました！
+            // ヘッダーにユーザー名を表示（アバター＋バッジ形式）
             if (!document.getElementById("headerUserBadge")) {
                 const badge = document.createElement("div");
                 badge.id = "headerUserBadge";
