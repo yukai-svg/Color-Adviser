@@ -27,7 +27,49 @@ body {
 }
 nav {
     display: flex;
+    align-items: center; /* 追加：ヘッダー内の要素を縦中央に揃える */
     gap: 0;
+}
+/* ===== ヘッダーのユーザーバッジ ===== */
+.user-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px 5px 6px;
+    margin-right: 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    color: #222;
+    font-size: 0.85rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #154f9b;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.user-name {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ダークモード対応 */
+.dark-mode .user-badge {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
 }
 .font-btn {
     width: 50px;
@@ -599,17 +641,19 @@ nav {
     color: #ccc;
 }
 .color-picker-wrap {
+    position: relative; /* 追加：カラーピッカーの基準位置にする */
     display: flex;
     align-items: center;
     gap: 10px;
 }
-#mainColor {
-       width: 42px;
-    height: 42px;
 
-    padding: 0;
-    border: none;
-    background: none;
+#mainColor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;        /* 見た目は透明にする */
     cursor: pointer;
 }
 #colorCode {

@@ -113,14 +113,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (user) {
         applyUserUiSettings(user.ui_settings);
 
-        if (nav) {
-            // ヘッダーにユーザー名を表示
+        // ヘッダーにユーザー名を表示（アバター＋バッジ形式）
             if (!document.getElementById("headerUserBadge")) {
-                const badge = document.createElement("span");
+                const badge = document.createElement("div");
                 badge.id = "headerUserBadge";
-                badge.style.fontWeight = "bold";
-                badge.style.marginRight = "8px";
-                badge.textContent = `👤 ${user.username}`;
+                badge.className = "user-badge";
+
+                const initial = (user.username || "?").trim().charAt(0).toUpperCase();
+                badge.innerHTML = `
+                    <span class="user-avatar">${initial}</span>
+                    <span class="user-name">${user.username}</span>
+                `;
                 nav.prepend(badge);
             }
 
