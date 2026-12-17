@@ -267,7 +267,7 @@ def _colorize_with_diffusers(
 
 orig_size = image.size
 w, h = orig_size
-scale = 512.0 / max(w, h)
+scale = 384.0 / max(w, h)
 gen_w = max(256, int((w * scale) // 8) * 8)
 gen_h = max(256, int((h * scale) // 8) * 8)
 
@@ -279,9 +279,9 @@ seed = random.randint(0, 2**32 - 1)
 generator = torch.Generator(device="cpu").manual_seed(seed)
 
 steps = 25 if torch.cuda.is_available() else 12
-
     # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
-    def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
+
+def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
         if should_cancel and should_cancel():
             pipe_obj._interrupt = True
         return callback_kwargs
@@ -306,7 +306,6 @@ steps = 25 if torch.cuda.is_available() else 12
         finished = finished.resize(orig_size, Image.Resampling.LANCZOS)
 
     return finished
-
 
 def _fallback_colorize_with_pillow(image: Image.Image, colors: list[str], theme: str = "") -> Image.Image:
     """
