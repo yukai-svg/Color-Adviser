@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from fastapi.responses import RedirectResponse
 
+
 app = FastAPI()
 
 from ai_client import (
@@ -33,6 +34,8 @@ from database import (
     authenticate_user,
     get_user_ui_settings,
     update_user_ui_settings,
+    update_username,       # ← 追加
+    update_user_password,
 )
 
 app = FastAPI(title="Color Adviser API")

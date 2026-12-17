@@ -203,24 +203,24 @@
         <label>新しいパスワード</label>
         <input
             type="password"
-            placeholder="新しいパスワードを入力">
+            id="newPasswordInput"
+            placeholder="新しいパスワードを入力（4文字以上）">
 
         <label>確認用パスワード</label>
         <input
             type="password"
+            id="confirmPasswordInput"
             placeholder="もう一度入力">
 
         <div class="modal-buttons">
 
             <button
-    class="cancel-btn"
-    id="passwordCancel">
+                class="cancel-btn"
+                id="passwordCancel">
+                キャンセル
+            </button>
 
-    キャンセル
-
-</button>
-
-            <button class="save-btn">
+            <button class="save-btn" id="passwordSaveBtn">
                 変更
             </button>
 
