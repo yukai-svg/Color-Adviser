@@ -265,7 +265,7 @@ def _colorize_with_diffusers(
     if should_cancel and should_cancel():
         raise AIClientError("ユーザーによって処理がキャンセルされました。")
 
-orig_size = image.size
+    orig_size = image.size
     w, h = orig_size
     scale = 384.0 / max(w, h)
     gen_w = max(256, int((w * scale) // 8) * 8)
