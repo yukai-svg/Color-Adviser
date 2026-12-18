@@ -266,46 +266,46 @@ def _colorize_with_diffusers(
         raise AIClientError("ユーザーによって処理がキャンセルされました。")
 
 orig_size = image.size
-w, h = orig_size
-scale = 384.0 / max(w, h)
-gen_w = max(256, int((w * scale) // 8) * 8)
-gen_h = max(256, int((h * scale) // 8) * 8)
+    w, h = orig_size
+    scale = 384.0 / max(w, h)
+    gen_w = max(256, int((w * scale) // 8) * 8)
+    gen_h = max(256, int((h * scale) // 8) * 8)
 
-control_image = _prepare_controlnet_lineart(image, (gen_w, gen_h))
+    control_image = _prepare_controlnet_lineart(image, (gen_w, gen_h))
 
-import random
-import torch
-seed = random.randint(0, 2**32 - 1)
-generator = torch.Generator(device="cpu").manual_seed(seed)
+    import random
+    import torch
+    seed = random.randint(0, 2**32 - 1)
+    generator = torch.Generator(device="cpu").manual_seed(seed)
 
-steps = 25 if torch.cuda.is_available() else 12
-# 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
+    steps = 25 if torch.cuda.is_available() else 12
 
-def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
+    # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
+    def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
+        if should_cancel and should_cancel():
+            pipe_obj._interrupt = True
+        return callback_kwargs
+
+    output = pipe(
+        prompt=pos_prompt,
+        negative_prompt=neg_prompt,
+        image=control_image,
+        num_inference_steps=steps,
+        guidance_scale=7.5,
+        controlnet_conditioning_scale=1.0,
+        generator=generator,
+        callback_on_step_end=_on_step_end,
+    ).images[0]
+
     if should_cancel and should_cancel():
-        pipe_obj._interrupt = True
-    return callback_kwargs
+        raise AIClientError("ユーザーによって処理がキャンセルされました。")
 
-output = pipe(
-    prompt=pos_prompt,
-    negative_prompt=neg_prompt,
-    image=control_image,
-    num_inference_steps=steps,
-    guidance_scale=7.5,
-    controlnet_conditioning_scale=1.0,
-    generator=generator,
-    callback_on_step_end=_on_step_end,
-).images[0]
+    finished = _tint_with_palette_guide(output, image, colors)
 
-if should_cancel and should_cancel():
-    raise AIClientError("ユーザーによって処理がキャンセルされました。")
+    if finished.size != orig_size:
+        finished = finished.resize(orig_size, Image.Resampling.LANCZOS)
 
-finished = _tint_with_palette_guide(output, image, colors)
-
-if finished.size != orig_size:
-    finished = finished.resize(orig_size, Image.Resampling.LANCZOS)
-
-return finished
+    return finished
 
 def _fallback_colorize_with_pillow(image: Image.Image, colors: list[str], theme: str = "") -> Image.Image:
     """
