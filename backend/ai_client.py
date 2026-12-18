@@ -279,8 +279,8 @@ seed = random.randint(0, 2**32 - 1)
 generator = torch.Generator(device="cpu").manual_seed(seed)
 
 steps = 25 if torch.cuda.is_available() else 12
-
 # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
+
 def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
     if should_cancel and should_cancel():
         pipe_obj._interrupt = True
