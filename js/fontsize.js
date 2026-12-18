@@ -108,46 +108,41 @@ const colorCode =
 
 const colorPicker =
     document.getElementById("mainColor");
-    const colorPreview =
+
+const colorPreview =
     document.getElementById("colorPreview");
 
-/* テキストボックスクリック */
-
-colorCode.addEventListener("click", () => {
-
-    colorPicker.click();
-
-});
-colorPreview.addEventListener("click", () => {
-
-    colorPicker.click();
-
-});
-/* 色選択 */
-colorPicker.addEventListener("input", () => {
-
-    const color =
-        colorPicker.value.toUpperCase();
-
-    colorCode.value = color;
-
-    colorPreview.style.backgroundColor =
-        color;
-
-});
-
-/* 色を消す */
 const clearColor =
     document.getElementById("clearColor");
-clearColor.addEventListener("click", () => {
 
-    colorCode.value = "";
+/* 要素が存在するときだけ */
+if (colorCode && colorPicker && colorPreview) {
 
-    colorCode.placeholder = "#FFFFFF";
+    /* テキストボックスクリック */
+    colorCode.addEventListener("click", () => {
+        colorPicker.click();
+    });
 
-    colorPicker.value = "#ffffff";
+    colorPreview.addEventListener("click", () => {
+        colorPicker.click();
+    });
 
-    colorPreview.style.backgroundColor =
-    "transparent";
+    /* 色選択 */
+    colorPicker.addEventListener("input", () => {
+        const color =
+            colorPicker.value.toUpperCase();
 
-});
+        colorCode.value = color;
+        colorPreview.style.backgroundColor = color;
+    });
+}
+
+/* 色を消す */
+if (clearColor && colorCode && colorPicker && colorPreview) {
+    clearColor.addEventListener("click", () => {
+        colorCode.value = "";
+        colorCode.placeholder = "#FFFFFF";
+        colorPicker.value = "#ffffff";
+        colorPreview.style.backgroundColor = "transparent";
+    });
+}
