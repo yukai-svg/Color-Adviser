@@ -186,7 +186,7 @@ async def colorize_image(
         result_path = save_image_file(colored_img, "result")
 
         history_id = insert_history(
-            user_id=1,
+            user_id=120001,
             original_image_path=orig_path,
             colored_image_path=result_path,
             transparent_image_path=line_path,
@@ -213,7 +213,7 @@ async def colorize_image(
 
 # 履歴一覧取得API（historylist.html 用）
 @app.get("/api/histories")
-async def api_get_histories(user_id: int = 1, saved_only: bool = False):
+async def api_get_histories(user_id: int = 120001, saved_only: bool = False):
     try:
         histories = get_user_histories(user_id=user_id, saved_only=saved_only)
         return {"histories": histories}
