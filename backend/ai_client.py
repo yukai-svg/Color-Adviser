@@ -279,33 +279,33 @@ seed = random.randint(0, 2**32 - 1)
 generator = torch.Generator(device="cpu").manual_seed(seed)
 
 steps = 25 if torch.cuda.is_available() else 12
-    # 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
 
+# 1ステップ完了ごとにキャンセル（ブラウザからの切断）をチェックするコールバック
 def _on_step_end(pipe_obj, step_index, timestep, callback_kwargs):
-        if should_cancel and should_cancel():
-            pipe_obj._interrupt = True
-        return callback_kwargs
-
-    output = pipe(
-        prompt=pos_prompt,
-        negative_prompt=neg_prompt,
-        image=control_image,
-        num_inference_steps=steps,
-        guidance_scale=7.5,
-        controlnet_conditioning_scale=1.0,
-        generator=generator,
-        callback_on_step_end=_on_step_end,
-    ).images[0]
-
     if should_cancel and should_cancel():
-        raise AIClientError("ユーザーによって処理がキャンセルされました。")
+        pipe_obj._interrupt = True
+    return callback_kwargs
 
-    finished = _tint_with_palette_guide(output, image, colors)
+output = pipe(
+    prompt=pos_prompt,
+    negative_prompt=neg_prompt,
+    image=control_image,
+    num_inference_steps=steps,
+    guidance_scale=7.5,
+    controlnet_conditioning_scale=1.0,
+    generator=generator,
+    callback_on_step_end=_on_step_end,
+).images[0]
 
-    if finished.size != orig_size:
-        finished = finished.resize(orig_size, Image.Resampling.LANCZOS)
+if should_cancel and should_cancel():
+    raise AIClientError("ユーザーによって処理がキャンセルされました。")
 
-    return finished
+finished = _tint_with_palette_guide(output, image, colors)
+
+if finished.size != orig_size:
+    finished = finished.resize(orig_size, Image.Resampling.LANCZOS)
+
+return finished
 
 def _fallback_colorize_with_pillow(image: Image.Image, colors: list[str], theme: str = "") -> Image.Image:
     """
